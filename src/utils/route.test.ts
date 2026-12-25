@@ -71,7 +71,9 @@ describe('маршруты УЛК-05', () => {
   it('меняет этажи по порядку, не перескакивая', async () => {
     const down = await best(['401', '4 этаж'], ['115', '1 этаж'])
     const names = new Map(building.objects.floors.map(({ floor }) => [floor.id, floor.name]))
-    expect(routeFloorIds(down).map((id) => names.get(id))).toEqual(['4 этаж', '3 этаж', '2 этаж', '1 этаж'])
+    expect(down.segments.map(({ floorId }) => names.get(floorId))).toEqual(['4 этаж', '3 этаж', '2 этаж', '1 этаж'])
+    // Этажи, которые проходят по лестнице насквозь, остановками не считаются
+    expect(routeFloorIds(down).map((id) => names.get(id))).toEqual(['4 этаж', '1 этаж'])
   })
 
   it('обратный маршрут такой же длины', async () => {

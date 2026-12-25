@@ -1,125 +1,187 @@
-.panel {
+.summary {
   display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 12px;
-  border-radius: 12px;
-  background: #fff;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.12);
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-left: 4px;
+}
+
+.summary p {
+  margin: 0;
+}
+
+.time {
+  margin-right: 6px;
+  color: var(--route);
+  font-size: 26px;
+  font-weight: 700;
+}
+
+.steps {
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.closeBtn {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.closeBtn:hover {
+  background: var(--sky);
+  color: var(--ink);
+}
+
+.next {
+  width: 100%;
+  margin-top: 8px;
+  font-size: 17px;
+}
+
+/* Занимает место кнопки, чтобы список под ней не прыгал */
+.lastLeg {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  margin: 8px 0 0;
+  padding-left: 4px;
+  font-weight: 600;
 }
 
 .pointsList {
-  margin: 0;
+  margin: 8px 0 0;
   padding: 0;
   list-style: none;
 }
 
 .pointRow {
+  position: relative;
   display: flex;
-  align-items: flex-start;
-  gap: 10px;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
   width: 100%;
-  min-height: 40px;
-  padding: 8px;
+  min-height: 56px;
+  padding: 8px 10px 8px 4px;
   border: 0;
-  border-radius: 8px;
   background: none;
-  color: var(--text-color);
+  color: var(--ink);
   font-size: 16px;
   text-align: left;
   cursor: pointer;
 }
 
-.pointRow:hover {
-  background: #f5f5f5;
+/* Линия маршрута соединяет точки, как на плане */
+.pointsList li:not(:last-child) .pointRow::after {
+  position: absolute;
+  top: 50%;
+  left: 16px;
+  width: 4px;
+  height: 100%;
+  background: var(--route);
+  content: '';
 }
 
 .currentFloor {
-  background: #ececec;
+  background: var(--sky);
 }
 
-.startCircle {
-  width: 15px;
-  height: 15px;
-  border-radius: 50%;
-  background: #29ae00;
-  border: 3px solid #29ae00;
-  box-sizing: border-box;
+.currentFloor:first-child,
+li:not(.currentFloor) + .currentFloor {
+  border-radius: 10px 10px 0 0;
+}
+
+.currentFloor:last-child {
+  border-radius: 0 0 10px 10px;
+}
+
+li:not(.currentFloor) + .currentFloor:last-child {
+  border-radius: 10px;
+}
+
+.pointsList li:not(.currentFloor):hover {
+  background: #f3f7fa;
+}
+
+.marker {
+  position: relative;
+  z-index: 1;
+  display: flex;
   flex: none;
-  margin-top: 3px;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
 }
 
-.intermediateCircle {
-  width: 15px;
-  height: 15px;
-  border-radius: 50%;
+.start,
+.end {
+  width: 18px;
+  height: 18px;
+  margin: 0 5px;
+}
+
+.start {
+  border: 5px solid var(--ink);
   background: #fff;
-  border: 3px solid #ffbc21;
-  box-sizing: border-box;
-  flex: none;
-  margin-top: 3px;
 }
 
-.endCircle {
-  width: 15px;
-  height: 15px;
-  border-radius: 50%;
-  background: #0097ff;
-  border: 3px solid #0097ff;
-  box-sizing: border-box;
-  flex: none;
-  margin-top: 3px;
+.end {
+  background: var(--route);
+}
+
+.intermediate {
+  border-radius: 8px;
+  background: var(--ink);
+  color: #fff;
+}
+
+.pointText {
+  display: flex;
+  flex-direction: column;
 }
 
 .pointLabel {
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .pointDesc {
-  color: #595959;
-  font-size: 0.95em;
-}
-
-.footer {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.routeInfo {
-  display: flex;
-  flex: 1;
-  flex-wrap: wrap;
-  gap: 2px 12px;
-  color: #444;
+  color: var(--muted);
   font-size: 14px;
 }
 
-.reverseBtn,
-.closeBtn {
-  flex: none;
-  width: 44px;
-  height: 44px;
-  border: none;
-  border-radius: 8px;
-  background: #f0f0f0;
-  font-size: 1.1em;
-  cursor: pointer;
-}
-
-.reverseBtn:hover,
-.closeBtn:hover {
-  background: #e0e0e0;
-}
-
-@media (max-width: 668px) {
-  .panel {
-    border-radius: 16px 16px 0 0;
-    box-shadow: 0 -2px 16px rgba(0, 0, 0, 0.12);
+@media (max-width: 600px), (max-width: 900px) and (orientation: portrait) {
+  .time {
+    font-size: 22px;
   }
 
   .pointsList {
     max-height: 26vh;
+    margin-top: 6px;
     overflow-y: auto;
+  }
+
+  .pointRow {
+    min-height: 44px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+
+  .pointText {
+    flex-flow: row wrap;
+    gap: 0 8px;
+    align-items: baseline;
   }
 }

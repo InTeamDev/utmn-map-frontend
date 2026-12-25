@@ -16,6 +16,7 @@ import {
 } from '../../utils/viewport'
 import './Canvas.css'
 import { drawFloor, visibleObjects } from './drawFloor'
+import { drawPlan } from './drawPlan'
 import { FloorButtons } from './FloorBtns/FloorBtns'
 import { ScaleControls } from './Scale/ScaleControl'
 
@@ -29,9 +30,13 @@ const CLICK_TOLERANCE = 5
 const NO_IDS: string[] = []
 const NO_POINTS: Point[] = []
 
-const freeArea = ({ width, height }: Size): Size => ({
-  width: width - CONTROLS_INSET,
-  height: height - CONTROLS_INSET,
+// То же условие, что в HomePage.module.css: на телефоне и вертикальном планшете этажи стоят в ряд под планом
+const STACKED_LAYOUT = '(max-width: 600px), (max-width: 900px) and (orientation: portrait)'
+const isNarrow = () => window.matchMedia?.(STACKED_LAYOUT)?.matches ?? false
+
+const freeArea = ({ width, height }: Size, editable: boolean): Size => ({
+  width: editable || !isNarrow() ? width - CONTROLS_INSET : width,
+  height: editable || isNarrow() ? height - CONTROLS_INSET : height,
 })
 
 interface InteractiveCanvasProps {
@@ -75,6 +80,8 @@ const InteractiveCanvas: React.FC<InteractiveCanvasProps> = ({
   const viewRef = useRef<View>({ x: 0, y: 0, scale: 1 })
   const fitScaleRef = useRef(1)
   const isFittedRef = useRef(true)
+  // Область, которая показана сейчас. Сбрасывается, как только план сдвинули или приблизили
+  const shownBoundsRef = useRef<Bounds | null>(null)
   const routeProgressRef = useRef(1)
   const movedRef = useRef<MapObject | null>(null)
   const [zoom, setZoom] = useState(1)
@@ -92,22 +99,35 @@ const InteractiveCanvas: React.FC<InteractiveCanvasProps> = ({
     const shown = moved ? { ...floor, objects: floor.objects.map((o) => (o.id === moved.id ? moved : o)) } : floor
     const routeProgress = routeProgressRef.current
     const scene = { floor: shown, route, routeProgress, fromIds, toIds, selectedId, editable, polygon }
-    drawFloor(ctx, scene, viewRef.current, size, window.devicePixelRatio || 1, () => drawRef.current())
+    const draw = editable ? drawFloor : drawPlan
+    draw(ctx, scene, viewRef.current, size, window.devicePixelRatio || 1, () => drawRef.current())
   }
 
   const applyView = useCallback((view: View, fitted = false) => {
     viewRef.current = view
     isFittedRef.current = fitted
+    shownBoundsRef.current = null
     setZoom(view.scale / fitScaleRef.current)
     drawRef.current()
   }, [])
 
   const showAll = useCallback(() => {
     if (!planBounds) return
-    const view = fitBounds(planBounds, freeArea(sizeRef.current), FIT_PADDING)
+    const view = fitBounds(planBounds, freeArea(sizeRef.current, editable), FIT_PADDING)
     fitScaleRef.current = view.scale
     applyView(view, true)
-  }, [applyView, planBounds])
+  }, [applyView, planBounds, editable])
+
+  const showBounds = useCallback(
+    (bounds: Bounds) => {
+      const area = freeArea(sizeRef.current, editable)
+      const padding = Math.min(area.width, area.height) * 0.15
+      // Ближе не подъезжаем, чтобы было понятно, в какой части здания это место
+      applyView(fitBounds(bounds, area, padding, fitScaleRef.current * (isNarrow() ? 3 : 1.8)))
+      shownBoundsRef.current = bounds
+    },
+    [applyView, editable],
+  )
 
   const zoomTo = useCallback(
     (point: Point, scale: number) => {
@@ -141,7 +161,13 @@ const InteractiveCanvas: React.FC<InteractiveCanvasProps> = ({
         showAll()
         return
       }
-      if (planBounds) fitScaleRef.current = fitBounds(planBounds, freeArea(sizeRef.current), FIT_PADDING).scale
+      if (planBounds)
+        fitScaleRef.current = fitBounds(planBounds, freeArea(sizeRef.current, editable), FIT_PADDING).scale
+      // Панель маршрута меняет высоту плана: маршрут при этом должен остаться виден целиком
+      if (shownBoundsRef.current) {
+        showBounds(shownBoundsRef.current)
+        return
+      }
       const view = viewRef.current
       applyView({
         ...view,
@@ -158,15 +184,11 @@ const InteractiveCanvas: React.FC<InteractiveCanvasProps> = ({
       window.removeEventListener('resize', resize)
       observer?.disconnect()
     }
-  }, [applyView, planBounds, showAll])
+  }, [applyView, planBounds, showAll, showBounds, editable])
 
   useEffect(() => {
-    if (focus && sizeRef.current.width) {
-      const area = freeArea(sizeRef.current)
-      const padding = Math.min(area.width, area.height) * 0.15
-      applyView(fitBounds(focus, area, padding, fitScaleRef.current * 3))
-    }
-  }, [applyView, focus])
+    if (focus && sizeRef.current.width) showBounds(focus)
+  }, [focus, showBounds])
 
   // Этажи занимают разные части здания: если на экране оказалось пусто, показываем план целиком
   useEffect(() => {
@@ -177,7 +199,7 @@ const InteractiveCanvas: React.FC<InteractiveCanvasProps> = ({
   useEffect(() => {
     if (!route || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
     const nodes = route.segments.reduce((sum, segment) => sum + segment.points.length, 0)
-    const duration = 1200 + nodes * 80
+    const duration = 400 + nodes * 27
     let start: number | null = null
     routeProgressRef.current = 0
     let frame = requestAnimationFrame(function animate(now: number) {
@@ -195,6 +217,14 @@ const InteractiveCanvas: React.FC<InteractiveCanvasProps> = ({
   useEffect(() => {
     drawRef.current()
   }, [floor, route, fromIds, toIds, selectedId, editable, polygon])
+
+  // Подписи на плане ждут шрифт: canvas сам не перерисуется, когда тот загрузится
+  useEffect(() => {
+    document.fonts?.load("500 14px 'Golos Text'", '0Аа').then(
+      () => drawRef.current(),
+      () => undefined,
+    )
+  }, [])
 
   // Новые данные уже содержат перенесённое помещение (или прежнее место, если сохранить не вышло)
   useEffect(() => {
@@ -327,6 +357,7 @@ const InteractiveCanvas: React.FC<InteractiveCanvasProps> = ({
       />
       <ScaleControls
         scale={zoom}
+        withIcons={!editable}
         onZoomIn={() => zoomByButton(ZOOM_STEP)}
         onZoomOut={() => zoomByButton(1 / ZOOM_STEP)}
         onResetScale={showAll}

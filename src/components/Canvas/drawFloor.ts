@@ -1,6 +1,6 @@
 import { FloorWithData } from '../../services/interfaces/floor'
 import { Object as MapObject } from '../../services/interfaces/object'
-import { isUnnamed, objectType, placeTitle } from '../../utils/places'
+import { isUnnamed, objectType } from '../../utils/places'
 import { Route } from '../../utils/route'
 import { Point, Size, View } from '../../utils/viewport'
 import { OBJECT_ICONS } from '../objectIcons'
@@ -10,16 +10,11 @@ const WALL = '#4f7f9f'
 const TEXT = '#000000'
 const DOOR = '#FF6B6B'
 const SELECTED = '#4CAF50'
-const ROUTE = '#2e8b32'
 const POLYGON = '#1976d2'
-// Те же цвета, что у точек в RoutePanel
-const START = '#29AE00'
-const TRANSITION = '#FFBC21'
-const FINISH = '#0097FF'
 
 const iconCache = new Map<string, HTMLImageElement>()
 
-function getIcon(src: string, onLoad: () => void): HTMLImageElement | null {
+export function getIcon(src: string, onLoad: () => void): HTMLImageElement | null {
   const cached = iconCache.get(src)
   if (cached) {
     if (cached.complete) return cached
@@ -50,6 +45,7 @@ export interface Scene {
 export const visibleObjects = (floor: FloorWithData, editable: boolean): MapObject[] =>
   editable ? floor.objects : floor.objects.filter((object) => !isUnnamed(object))
 
+/** План в редакторе. Посетителям план рисует drawPlan. */
 export function drawFloor(
   ctx: CanvasRenderingContext2D,
   scene: Scene,
@@ -89,8 +85,6 @@ export function drawFloor(
     }),
   )
 
-  if (scene.route) drawRoute(ctx, scene.route, scene.routeProgress, scene.floor.floor.id, line, screen)
-
   if (scene.polygon.length) {
     line(scene.polygon)
     ctx.strokeStyle = POLYGON
@@ -113,7 +107,6 @@ function drawRoom(
   const { x, y } = screen(object)
   const width = object.width * view.scale
   const height = object.height * view.scale
-  const mark = scene.fromIds.includes(object.id) ? START : scene.toIds.includes(object.id) ? FINISH : null
 
   ctx.fillStyle = ROOM
   ctx.fillRect(x, y, width, height)
@@ -121,13 +114,12 @@ function drawRoom(
   ctx.lineWidth = 1
   ctx.strokeRect(x, y, width, height)
 
-  const highlight = mark ?? (object.id === scene.selectedId ? SELECTED : null)
-  if (highlight) {
+  if (object.id === scene.selectedId) {
     ctx.globalAlpha = 0.25
-    ctx.fillStyle = highlight
+    ctx.fillStyle = SELECTED
     ctx.fillRect(x, y, width, height)
     ctx.globalAlpha = 1
-    ctx.strokeStyle = highlight
+    ctx.strokeStyle = SELECTED
     ctx.lineWidth = 3
     ctx.strokeRect(x, y, width, height)
   }
@@ -141,10 +133,10 @@ function drawRoom(
   }
 
   // Подпись держим читаемой на любом масштабе и прячем, если она не влезает в комнату
-  const title = scene.editable ? object.name : placeTitle(object)
+  const title = object.name
   const fontSize = Math.min(18, Math.max(11, 18 * view.scale))
-  ctx.font = `${mark ? 'bold ' : ''}${fontSize}px Arial, sans-serif`
-  if (!mark && (ctx.measureText(title).width > width - 4 || fontSize > height)) return
+  ctx.font = `${fontSize}px Arial, sans-serif`
+  if (ctx.measureText(title).width > width - 4 || fontSize > height) return
   ctx.fillStyle = TEXT
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
@@ -171,34 +163,7 @@ export function partialLine(points: Point[], progress: number): Point[] {
   return result
 }
 
-function drawRoute(
-  ctx: CanvasRenderingContext2D,
-  route: Route,
-  progress: number,
-  floorId: string,
-  line: (points: Point[]) => void,
-  screen: (p: Point) => Point,
-) {
-  route.segments.forEach((segment, i) => {
-    if (segment.floorId !== floorId) return
-    line(partialLine(segment.points, progress))
-    ctx.strokeStyle = '#ffffff'
-    ctx.lineWidth = 8
-    ctx.stroke()
-    ctx.strokeStyle = ROUTE
-    ctx.lineWidth = 4
-    ctx.setLineDash([10, 8])
-    ctx.stroke()
-    ctx.setLineDash([])
-
-    drawDot(ctx, screen(segment.points[0]), 7, i === 0 ? START : TRANSITION)
-    if (progress < 1) return
-    const end = segment.points[segment.points.length - 1]
-    drawDot(ctx, screen(end), 7, i === route.segments.length - 1 ? FINISH : TRANSITION)
-  })
-}
-
-function drawDot(ctx: CanvasRenderingContext2D, point: Point, radius: number, color: string) {
+export function drawDot(ctx: CanvasRenderingContext2D, point: Point, radius: number, color: string) {
   ctx.beginPath()
   ctx.arc(point.x, point.y, radius, 0, Math.PI * 2)
   ctx.fillStyle = color

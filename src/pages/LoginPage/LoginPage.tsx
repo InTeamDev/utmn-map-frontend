@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
-import { Navigate, useLocation } from 'react-router-dom'
+import { Link, Navigate, useLocation } from 'react-router-dom'
+import logo from '../../assets/Group.svg'
 import { useAuth } from '../../services/auth/AuthContext'
 import { errorStatus } from '../../utils/apiError'
 import './LoginPage.css'
@@ -60,10 +61,11 @@ const LoginPage: React.FC = () => {
   }
 
   return (
-    <main className="login-page">
+    <main className="public login-page">
       <div className="login-card">
-        <h1>Добро пожаловать!</h1>
-        <p>Пожалуйста, войдите через Telegram</p>
+        <img src={logo} alt="" width={57} height={56} />
+        <h1>Вход для редакторов</h1>
+        <p>{isCodeSent ? 'Код отправлен вам в Telegram.' : 'Пришлём код подтверждения в Telegram.'}</p>
         <form onSubmit={handleSubmit}>
           <div className="field">
             <label htmlFor="username">Telegram username</label>
@@ -117,6 +119,7 @@ const LoginPage: React.FC = () => {
           )}
         </form>
       </div>
+      <Link to="/">Вернуться к карте</Link>
     </main>
   )
 }

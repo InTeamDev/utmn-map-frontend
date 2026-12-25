@@ -58,12 +58,13 @@ export function placeTitle(object: Pick<MapObject, 'name' | 'object_type_id'>): 
 export const sortedFloors = (data: GetObjectsResponse) =>
   [...data.objects.floors].sort((a, b) => floorNumber(a.floor) - floorNumber(b.floor))
 
-export function buildPlaces(data: GetObjectsResponse): Place[] {
+/** Лестницы нужны только на плане: в поиске они мешали бы искать аудитории. */
+export function buildPlaces(data: GetObjectsResponse, withStairs = false): Place[] {
   return sortedFloors(data).flatMap(({ floor, objects }) => {
     const places = new Map<string, Place>()
     objects.forEach((object) => {
       const label = placeTitle(object)
-      if (!label || objectType(object) === 'stair') return
+      if (!label || (!withStairs && objectType(object) === 'stair')) return
       const id = `${floor.id}:${label}`
       const place = places.get(id)
       if (place) place.objects.push(object)

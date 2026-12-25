@@ -82,7 +82,12 @@ export function createRoute(edges: Connection[], startNodeId: string, endNodeId:
   return { startNodeId, endNodeId, segments, length }
 }
 
-const doorsInGraph = (place: Place, connected: Set<string>): string[] =>
+/** Узлы, из которых можно куда-то пройти. */
+export const connectedNodes = (connections: Connection[]): Set<string> =>
+  new Set(connections.flatMap((edge) => [edge.from_id, edge.to_id]))
+
+/** Двери места, от которых можно построить маршрут. Если их нет, место ещё не размечено. */
+export const doorsInGraph = (place: Place, connected: Set<string>): string[] =>
   place.objects.flatMap((object) => (object.doors ?? []).map((door) => door.id)).filter((id) => connected.has(id))
 
 /** Строит маршруты между всеми дверями двух мест и возвращает самый короткий. */
@@ -95,7 +100,7 @@ export async function findBestRoute(
 ): Promise<Route> {
   if (from.id === to.id) throw new RouteError('same-place', 'Начало и конец маршрута совпадают')
 
-  const connected = new Set(connections.flatMap((edge) => [edge.from_id, edge.to_id]))
+  const connected = connectedNodes(connections)
   const startDoors = doorsInGraph(from, connected)
   const endDoors = doorsInGraph(to, connected)
   if (!startDoors.length) throw new RouteError('not-mapped', 'Место не связано с маршрутами', from)
@@ -109,8 +114,12 @@ export async function findBestRoute(
   return routes.reduce((best, route) => (route.length < best.length ? route : best))
 }
 
-export const routeFloorIds = (route: Route): string[] =>
-  Array.from(new Set(route.segments.map((segment) => segment.floorId)))
+/** Участки, по которым человек идёт. Этаж, который проходят по лестнице насквозь, — это один узел. */
+const routeLegs = ({ segments }: Route): RouteSegment[] =>
+  segments.filter((segment, i) => i === 0 || i === segments.length - 1 || segment.nodeIds.length > 1)
+
+/** Этажи, на которых нужно куда-то идти. */
+export const routeFloorIds = (route: Route): string[] => Array.from(new Set(routeLegs(route).map((leg) => leg.floorId)))
 
 /** Описание маршрута по точкам. Этажи, которые проходят по лестнице насквозь, не упоминаются. */
 export function describeRoute(route: Route, from: Place, to: Place, data: GetObjectsResponse): RoutePoint[] {
@@ -120,8 +129,7 @@ export function describeRoute(route: Route, from: Place, to: Place, data: GetObj
       objects.flatMap((object) => (object.doors ?? []).map((door) => [door.id, placeTitle(object)] as const)),
     ),
   )
-  const last = route.segments.length - 1
-  const legs = route.segments.filter((segment, i) => i === 0 || i === last || segment.nodeIds.length > 1)
+  const legs = routeLegs(route)
 
   const transitions = legs.slice(0, -1).flatMap((leg, i): RoutePoint[] => {
     const here = floors.get(leg.floorId)
