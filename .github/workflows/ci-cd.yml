@@ -34,21 +34,22 @@ jobs:
         run: |
           npm run build
 
-      - name: Prepare SSH key
-        run: |
-          mkdir -p ~/.ssh
-          echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/id_rsa
-          chmod 600 ~/.ssh/id_rsa
+      # Выкладка отключена: сайт убран с хостинга. Чтобы вернуть, раскомментируйте шаги ниже.
+      # - name: Prepare SSH key
+      #   run: |
+      #     mkdir -p ~/.ssh
+      #     echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/id_rsa
+      #     chmod 600 ~/.ssh/id_rsa
 
-      # 7. Добавляем сервер в known_hosts, чтобы не вводить вручную подтверждение
-      - name: Add host to known_hosts
-        run: |
-          ssh-keyscan -H ${{ secrets.REMOTE_HOST }} >> ~/.ssh/known_hosts
+      # # 7. Добавляем сервер в known_hosts, чтобы не вводить вручную подтверждение
+      # - name: Add host to known_hosts
+      #   run: |
+      #     ssh-keyscan -H ${{ secrets.REMOTE_HOST }} >> ~/.ssh/known_hosts
 
-      # 8. Синхронизируем собранную папку build/ на сервер
-      - name: Rsync React build to remote server
-        run: |
-          rsync -avz --delete \
-            --exclude='.git*' \
-            build/ \
-            ${{ secrets.REMOTE_USER }}@${{ secrets.REMOTE_HOST }}:${{ secrets.FRONTEND_PATH }}
+      # # 8. Синхронизируем собранную папку build/ на сервер
+      # - name: Rsync React build to remote server
+      #   run: |
+      #     rsync -avz --delete \
+      #       --exclude='.git*' \
+      #       build/ \
+      #       ${{ secrets.REMOTE_USER }}@${{ secrets.REMOTE_HOST }}:${{ secrets.FRONTEND_PATH }}
