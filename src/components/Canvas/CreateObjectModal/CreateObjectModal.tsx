@@ -1,167 +1,108 @@
-import { useState } from 'react'
-import { ObjectType } from '../../../services/interfaces/object'
-import styles from './CreateObjectModal.module.css' // ✅ Правильный импорт CSS-модуля
+import React, { useState } from 'react'
+import { CreateObjectInput, ObjectType, OBJECT_TYPE_TO_ID } from '../../../services/interfaces/object'
+import { saveErrorMessage } from '../../../utils/apiError'
+import { Point } from '../../../utils/viewport'
+import Modal from '../../Modal/Modal'
+import { OBJECT_TYPE_LABELS } from '../objectTypeLabels'
+import styles from './CreateObjectModal.module.css'
 
-const OBJECT_TYPES = [
-  { value: 'cabinet', label: 'Аудитория', color: '#4A90E2', icon: '🏫', description: 'Учебная аудитория' },
-  { value: 'department', label: 'Кафедра', color: '#F5A623', icon: '📚', description: 'Кафедра факультета' },
-  { value: 'man-toilet', label: 'Мужской туалет', color: '#7ED321', icon: '🚹', description: 'Мужской санузел' },
-  { value: 'woman-toilet', label: 'Женский туалет', color: '#FF69B4', icon: '🚺', description: 'Женский санузел' },
-  { value: 'stair', label: 'Лестница', color: '#9B9B9B', icon: '🪜', description: 'Межэтажная лестница' },
-  { value: 'wardrobe', label: 'Гардероб', color: '#A52A2A', icon: '🧥', description: 'Место для верхней одежды' },
-  { value: 'gym', label: 'Спортзал', color: '#9013FE', icon: '💪', description: 'Спортивный зал' },
-  { value: 'cafe', label: 'Кафетерий', color: '#FFD700', icon: '☕', description: 'Место для перекуса' },
-  { value: 'canteen', label: 'Столовая', color: '#FF4500', icon: '🍽️', description: 'Студенческая столовая' },
-  { value: 'chill-zone', label: 'Зона отдыха', color: '#00FF7F', icon: '🛋️', description: 'Место для отдыха' },
-]
-
-export type NewObject = {
-  name: string
-  alias: string
-  floor: string | null
-  buildingId: string | undefined
-  description: string
-  type: ObjectType
-  x: number
-  y: number
-  width: number
-  height: number
-}
-
-type Props = {
-  isOpen: boolean
-  initialPosition: { x: number; y: number }
-  buildingId?: string
-  currentFloor?: string
+interface CreationModalProps {
+  position: Point
   onClose: () => void
-  onSubmit: (data: NewObject) => Promise<void>
+  onSubmit: (data: CreateObjectInput) => Promise<void>
 }
 
-export const CreationModal = ({ isOpen, initialPosition, buildingId, currentFloor, onClose, onSubmit }: Props) => {
-  const [formData, setFormData] = useState<NewObject>({
+const NUMBERS = [
+  ['x', 'X'],
+  ['y', 'Y'],
+  ['width', 'Ширина'],
+  ['height', 'Высота'],
+] as const
+
+const round = (value: number) => String(Math.round(value * 10) / 10)
+
+export const CreationModal: React.FC<CreationModalProps> = ({ position, onClose, onSubmit }) => {
+  const [form, setForm] = useState({
     name: '',
     alias: '',
-    floor: currentFloor || '',
-    buildingId: buildingId || undefined,
     description: '',
+    x: round(position.x),
+    y: round(position.y),
+    width: '60',
+    height: '60',
     type: 'cabinet',
-    x: initialPosition.x,
-    y: initialPosition.y,
-    width: 2,
-    height: 2,
+  })
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const field = (name: keyof typeof form) => ({
+    id: `object-${name}`,
+    value: form[name],
+    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
+      setForm((prev) => ({ ...prev, [name]: e.target.value })),
   })
 
-  const [isSubmitting, setIsSubmitting] = useState(false)
-  const [error, setError] = useState('')
-
-  if (!isOpen) return null
-
   const handleSubmit = async () => {
-    if (!formData.name) {
-      setError('Укажите название объекта')
-      return
-    }
+    const numbers = { x: Number(form.x), y: Number(form.y), width: Number(form.width), height: Number(form.height) }
+    if (!form.name.trim() || !form.alias.trim()) return setError('Укажите название и алиас.')
+    if (!form.x || !form.y || !Object.values(numbers).every(Number.isFinite)) return setError('Укажите координаты.')
+    if (numbers.width < 1 || numbers.height < 1) return setError('Ширина и высота должны быть не меньше 1.')
 
     setIsSubmitting(true)
+    setError(null)
     try {
-      await onSubmit({ ...formData, x: Number(formData.x), y: Number(formData.y) })
-      onClose()
+      await onSubmit({
+        ...numbers,
+        name: form.name.trim(),
+        alias: form.alias.trim(),
+        description: form.description.trim(),
+        object_type_id: OBJECT_TYPE_TO_ID[form.type as ObjectType],
+      })
     } catch (err) {
-      setError('Ошибка при создании объекта')
-    } finally {
+      setError(saveErrorMessage(err))
       setIsSubmitting(false)
     }
   }
 
   return (
-    <div className={styles.modalOverlay}>
-      <div className={styles.modal}>
-        <div className={styles.modalHeader}>
-          <h3 className={styles.modalTitle}>Создать объект</h3>
-        </div>
-
-        {error && <div className={styles.errorMessage}>{error}</div>}
-
-        <div className={styles.formSection}>
-          <div className={styles.formGroup}>
-            <input
-              type="text"
-              placeholder="Name"
-              value={formData.name}
-              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-              className={styles.inputField}
-            />
-          </div>
-
-          <div className={styles.formGroup}>
-            <input
-              type="text"
-              placeholder="Alias"
-              value={formData.alias}
-              onChange={(e) => setFormData({ ...formData, alias: e.target.value })}
-              className={styles.inputField}
-            />
-          </div>
-
-          <div className={styles.formGroup}>
-            <textarea
-              placeholder="Description"
-              value={formData.description}
-              onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-              className={styles.inputField}
-              rows={3}
-            />
-          </div>
-
-          <div className={styles.formGroup}>
-            <select
-              value={formData.type}
-              onChange={e => setFormData({ ...formData, type: e.target.value as ObjectType })}
-              className={styles.comboBox}
-            >
-              <option value="" disabled hidden>Type</option>
-              {OBJECT_TYPES.map(type => (
-                <option key={type.value} value={type.value}>
-                  {type.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className={styles.coordGroup}>
-            <input
-              type="number"
-              placeholder="X"
-              value={formData.x}
-              onChange={(e) => setFormData({ ...formData, x: Number(e.target.value) })}
-              className={styles.inputField}
-            />
-            <input
-              type="number"
-              placeholder="Y"
-              value={formData.y}
-              onChange={(e) => setFormData({ ...formData, y: Number(e.target.value) })}
-              className={styles.inputField}
-            />
-          </div>
-        </div>
-
-        <div className={styles.modalActions}>
-          <button 
-            className={styles.btnPrimary} 
-            onClick={handleSubmit}
-            disabled={isSubmitting}
-          >
-            Сохранить
-          </button>
-          <button 
-            className={styles.btnSecondary} 
-            onClick={onClose}
-          >
-            Отменить
-          </button>
-        </div>
+    <Modal
+      title="Создать объект"
+      submitLabel="Создать"
+      isSubmitting={isSubmitting}
+      error={error}
+      onSubmit={handleSubmit}
+      onClose={onClose}
+    >
+      <div className="field">
+        <label htmlFor="object-name">Название</label>
+        <input {...field('name')} />
       </div>
-    </div>
+      <div className="field">
+        <label htmlFor="object-alias">Алиас</label>
+        <input {...field('alias')} />
+      </div>
+      <div className="field">
+        <label htmlFor="object-type">Тип</label>
+        <select {...field('type')}>
+          {Object.entries(OBJECT_TYPE_LABELS).map(([type, label]) => (
+            <option key={type} value={type}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className={styles.numbers}>
+        {NUMBERS.map(([name, label]) => (
+          <div className="field" key={name}>
+            <label htmlFor={`object-${name}`}>{label}</label>
+            <input type="number" step="any" {...field(name)} />
+          </div>
+        ))}
+      </div>
+      <div className="field">
+        <label htmlFor="object-description">Описание</label>
+        <textarea rows={2} {...field('description')} />
+      </div>
+    </Modal>
   )
 }

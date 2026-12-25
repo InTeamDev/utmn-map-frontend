@@ -1,77 +1,31 @@
-import React, { createContext, useContext, useState, ReactNode, useEffect } from 'react'
+import React, { createContext, useContext, useEffect, useMemo, useState, ReactNode } from 'react'
 import { authApi } from '../auth.api'
+import { session } from './session'
 
 type AuthContextType = {
   isAuthenticated: boolean
-  login: (tgUsername: string, code?: string) => Promise<void>
+  sendCode: (tgUsername: string) => Promise<void>
+  verify: (tgUsername: string, code: string) => Promise<void>
   logout: () => Promise<void>
-  error: string | null
-  isLoading: boolean
 }
 
 const AuthContext = createContext<AuthContextType | null>(null)
 
+const sendCode = async (tg_username: string) => {
+  await authApi.sendCode({ tg_username })
+}
+
+const verify = async (tg_username: string, code: string) => session.open(await authApi.verify({ tg_username, code }))
+
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const [isAuthenticated, setIsAuthenticated] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [isLoading, setIsLoading] = useState(false)
-  const [tgUsername, setTgUsername] = useState<string>('')
+  // Читаем сразу, иначе при обновлении страницы админки пользователя выбросит на вход
+  const [isAuthenticated, setIsAuthenticated] = useState(session.isActive)
 
-  useEffect(() => {
-    const token = localStorage.getItem('access_token')
-    if (token) {
-      setIsAuthenticated(true)
-    }
-  }, [])
+  useEffect(() => session.subscribe(() => setIsAuthenticated(session.isActive())), [])
 
-  const login = async (username: string, code?: string) => {
-    setIsLoading(true)
-    setError(null)
-    try {
-      if (!code) {
-        await authApi.sendCode({ tg_username: username })
-        setTgUsername(username)
-      } else {
-        const response = await authApi.verify({ tg_username: username, code })
+  const value = useMemo(() => ({ isAuthenticated, sendCode, verify, logout: session.close }), [isAuthenticated])
 
-        localStorage.setItem('access_token', response.access_token)
-        localStorage.setItem('refresh_token', response.refresh_token)
-        setIsAuthenticated(true)
-      }
-    } catch (err: any) {
-      setError(err.message || 'Произошла ошибка при авторизации')
-      setIsAuthenticated(false)
-    } finally {
-      setIsLoading(false)
-    }
-  }
-
-  const logout = async () => {
-    try {
-      const accessToken = localStorage.getItem('access_token')
-      const refreshToken = localStorage.getItem('refresh_token')
-
-      if (!accessToken || !refreshToken) {
-        throw new Error('No access token found')
-      }
-
-      // Отправляем запрос на выход
-      await authApi.logout(accessToken, refreshToken)
-      
-      // Очищаем локальное хранилище
-      localStorage.removeItem('access_token')
-      localStorage.removeItem('refresh_token')
-      setIsAuthenticated(false)
-    } catch (err) {
-      console.error('Ошибка при выходе:', err)
-    }
-  }
-
-  return (
-    <AuthContext.Provider value={{ isAuthenticated, login, logout, error, isLoading }}>
-      {children}
-    </AuthContext.Provider>
-  )
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
 
 export const useAuth = () => {

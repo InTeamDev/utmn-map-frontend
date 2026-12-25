@@ -1,5 +1,5 @@
 import React from 'react'
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom'
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import ErrorBoundary from './components/Error/ErrorBoundary'
 import HomePage from './pages/HomePage/HomePage'
 import AdminPage from './pages/AdminPage/AdminPage'
@@ -12,7 +12,8 @@ import GraphPage from './pages/GraphPage'
 
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { isAuthenticated } = useAuth()
-  return isAuthenticated ? <>{children}</> : <Navigate to="/login" />
+  const location = useLocation()
+  return isAuthenticated ? <>{children}</> : <Navigate to="/login" replace state={{ from: location.pathname }} />
 }
 
 const App: React.FC = () => {

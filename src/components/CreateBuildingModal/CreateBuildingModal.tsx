@@ -1,95 +1,51 @@
-import React, { useEffect, useState } from 'react'
-import styles from './CreateBuildingModal.module.css'
+import React, { useState } from 'react'
+import { saveErrorMessage } from '../../utils/apiError'
+import Modal from '../Modal/Modal'
 
 interface CreateBuildingModalProps {
-  onSave: (building: { name: string; address: string }) => void
+  onSave: (building: { name: string; address: string }) => Promise<void>
   onCancel: () => void
 }
 
 const CreateBuildingModal: React.FC<CreateBuildingModalProps> = ({ onSave, onCancel }) => {
-  const [formData, setFormData] = useState({ name: '', address: '' })
+  const [name, setName] = useState('')
+  const [address, setAddress] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
-
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    const { name, value } = e.target
-    setFormData((prev) => ({ ...prev, [name]: value }))
-  }
+  const [error, setError] = useState<string | null>(null)
 
   const handleSubmit = async () => {
-    if (!formData.name.trim() || !formData.address.trim()) {
+    if (!name.trim() || !address.trim()) {
+      setError('Укажите название и адрес.')
       return
     }
     setIsSubmitting(true)
+    setError(null)
     try {
-      await onSave(formData)
-      setFormData({ name: '', address: '' })
-    } finally {
+      await onSave({ name: name.trim(), address: address.trim() })
+    } catch (err) {
+      setError(saveErrorMessage(err))
       setIsSubmitting(false)
     }
   }
 
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onCancel()
-      }
-    }
-    document.addEventListener('keydown', handleKeyDown)
-    return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [onCancel])
-
   return (
-    <div className={styles.modalOverlay} onClick={onCancel}>
-      <div className={styles.modal} onClick={e => e.stopPropagation()}>
-        <div className={styles.modalHeader}>
-          <h3 className={styles.modalTitle}>Создать корпус</h3>
-          <button className={styles.closeButton} onClick={onCancel}>×</button>
-        </div>
-        
-        <div className={styles.formGroup}>
-          <label htmlFor="name">Название корпуса</label>
-          <input
-            id="name"
-            type="text"
-            name="name"
-            placeholder="Введите название корпуса"
-            value={formData.name}
-            onChange={handleChange}
-            className={styles.input}
-          />
-        </div>
-
-        <div className={styles.formGroup}>
-          <label htmlFor="address">Адрес</label>
-          <textarea
-            id="address"
-            name="address"
-            placeholder="Введите адрес корпуса"
-            value={formData.address}
-            onChange={handleChange}
-            className={styles.textarea}
-            rows={3}
-          />
-        </div>
-
-        <div className={styles.modalActions}>
-          <button 
-            className={`${styles.modalButton} ${styles.cancelButton}`} 
-            onClick={onCancel}
-            disabled={isSubmitting}
-          >
-            Отменить
-          </button>
-          <button 
-            className={`${styles.modalButton} ${styles.saveButton}`} 
-            onClick={handleSubmit}
-            disabled={isSubmitting || !formData.name.trim() || !formData.address.trim()}
-          >
-            {isSubmitting ? 'Сохранение...' : 'Сохранить'}
-          </button>
-        </div>
+    <Modal
+      title="Создать корпус"
+      submitLabel="Создать"
+      isSubmitting={isSubmitting}
+      error={error}
+      onSubmit={handleSubmit}
+      onClose={onCancel}
+    >
+      <div className="field">
+        <label htmlFor="building-name">Название</label>
+        <input id="building-name" value={name} onChange={(e) => setName(e.target.value)} />
       </div>
-    </div>
+      <div className="field">
+        <label htmlFor="building-address">Адрес</label>
+        <input id="building-address" value={address} onChange={(e) => setAddress(e.target.value)} />
+      </div>
+    </Modal>
   )
 }
 

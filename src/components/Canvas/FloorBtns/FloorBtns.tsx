@@ -1,38 +1,38 @@
-import { FloorButton } from './FloorBtn/FloorBtn'
+import { FloorWithData } from '../../../services/interfaces/floor'
+import { floorLabel, floorNumber } from '../../../utils/places'
 
 // Компонент панели кнопок этажей
 interface FloorButtonsProps {
-  floors: Array<{
-    floor: {
-      name: string
-      alias: string
-    }
-  }>
-  currentFloor: string | null
-  onFloorChange: (floorName: string) => void
+  floors: FloorWithData[]
+  currentFloorId: string | null
+  /** Этажи, по которым проходит маршрут: помечаются точкой. */
+  routeFloorIds: string[]
+  onFloorChange: (floorId: string) => void
 }
 
-export const FloorButtons: React.FC<FloorButtonsProps> = ({ floors, currentFloor, onFloorChange }) => {
-  const sortedFloors = [...floors].sort((a, b) => {
-    const floorA = parseInt(a.floor.alias, 10)
-    const floorB = parseInt(b.floor.alias, 10)
-    return floorB - floorA // сортировка от 4 к 1
-  })
-
-  return (
-    <div className="floor-buttons">
-      {sortedFloors.map((f) => {
-        const displayAlias = f.floor.alias.replace(/\D/g, '') // удаляем все нецифровые символы
-
+export const FloorButtons: React.FC<FloorButtonsProps> = ({ floors, currentFloorId, routeFloorIds, onFloorChange }) => (
+  <div className="floor-buttons" role="group" aria-label="Этажи">
+    {[...floors]
+      .sort((a, b) => floorNumber(b.floor) - floorNumber(a.floor))
+      .map(({ floor }) => {
+        const isActive = floor.id === currentFloorId
+        const onRoute = routeFloorIds.includes(floor.id)
+        const label = floorLabel(floor)
         return (
-          <FloorButton
-            key={f.floor.name}
-            floor={{ ...f.floor, alias: displayAlias }}
-            isActive={currentFloor === f.floor.name}
-            onClick={onFloorChange}
-          />
+          <button
+            key={floor.id}
+            type="button"
+            className={`button ${isActive ? 'active' : ''} ${onRoute ? 'on-route' : ''}`}
+            aria-pressed={isActive}
+            aria-label={onRoute ? `${label}, на маршруте` : label}
+            onClick={() => onFloorChange(floor.id)}
+          >
+            {label.match(/-?\d+/)?.[0] ?? label}
+            <span className="tooltip" aria-hidden="true">
+              {label}
+            </span>
+          </button>
         )
       })}
-    </div>
-  )
-}
+  </div>
+)

@@ -1,42 +1,77 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState } from 'react'
+import { Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../../services/auth/AuthContext'
-import { useNavigate } from 'react-router-dom'
+import { errorStatus } from '../../utils/apiError'
 import './LoginPage.css'
 
+const errorMessage = (error: unknown, isCodeSent: boolean): string => {
+  switch (errorStatus(error)) {
+    case undefined:
+      return 'Нет связи с сервером. Попробуйте ещё раз.'
+    case 404:
+      return 'Такой пользователь не найден. Сначала напишите боту в Telegram.'
+    case 429:
+      return isCodeSent
+        ? 'Слишком много попыток. Запросите новый код.'
+        : 'Код уже отправлен. Новый можно запросить через минуту.'
+    case 400:
+    case 401:
+      return isCodeSent ? 'Код неверный или устарел.' : 'Проверьте имя пользователя.'
+    default:
+      return 'Ошибка на сервере. Попробуйте позже.'
+  }
+}
+
 const LoginPage: React.FC = () => {
-  const { login, error, isLoading, isAuthenticated } = useAuth()
-  const navigate = useNavigate()
+  const { sendCode, verify, isAuthenticated } = useAuth()
+  const location = useLocation()
   const [username, setUsername] = useState('')
   const [code, setCode] = useState('')
   const [isCodeSent, setIsCodeSent] = useState(false)
+  const [isLoading, setIsLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => {
-    if (isAuthenticated) {
-      navigate('/admin')
-    }
-  }, [isAuthenticated, navigate])
+  if (isAuthenticated) {
+    const from = (location.state as { from?: string } | null)?.from
+    return <Navigate to={from ?? '/admin'} replace />
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!isCodeSent) {
-      await login(username)
-      setIsCodeSent(true)
-    } else {
-      await login(username, code)
+    // Бот регистрирует пользователей с @ в начале имени
+    const login = `@${username.trim().replace(/^@/, '')}`
+    if (login === '@') return setError('Введите имя пользователя.')
+    if (isCodeSent && !/^\d{6}$/.test(code.trim())) return setError('Код состоит из 6 цифр.')
+
+    setIsLoading(true)
+    setError(null)
+    try {
+      if (isCodeSent) {
+        await verify(login, code.trim())
+      } else {
+        await sendCode(login)
+        setIsCodeSent(true)
+      }
+    } catch (err) {
+      setError(errorMessage(err, isCodeSent))
+    } finally {
+      setIsLoading(false)
     }
   }
 
   return (
-    <div className="login-page">
+    <main className="login-page">
       <div className="login-card">
         <h1>Добро пожаловать!</h1>
         <p>Пожалуйста, войдите через Telegram</p>
         <form onSubmit={handleSubmit}>
-          <div className="form-group">
+          <div className="field">
             <label htmlFor="username">Telegram username</label>
             <input
               type="text"
               id="username"
+              autoComplete="username"
+              autoCapitalize="none"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               placeholder="@username"
@@ -44,24 +79,45 @@ const LoginPage: React.FC = () => {
             />
           </div>
           {isCodeSent && (
-            <div className="form-group">
+            <div className="field">
               <label htmlFor="code">Код подтверждения</label>
               <input
                 type="text"
                 id="code"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                autoFocus
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
                 placeholder="Введите код из Telegram"
               />
             </div>
           )}
-          {error && <div className="error-message">{error}</div>}
-          <button type="submit" className="login-button" disabled={isLoading}>
+          {error && (
+            <p className="login-error" role="alert">
+              {error}
+            </p>
+          )}
+          <button type="submit" className="btn primary login-button" disabled={isLoading}>
             {isLoading ? 'Загрузка...' : isCodeSent ? 'Подтвердить' : 'Получить код'}
           </button>
+          {isCodeSent && (
+            <button
+              type="button"
+              className="btn login-button"
+              onClick={() => {
+                setIsCodeSent(false)
+                setCode('')
+                setError(null)
+              }}
+            >
+              Назад
+            </button>
+          )}
         </form>
       </div>
-    </div>
+    </main>
   )
 }
 

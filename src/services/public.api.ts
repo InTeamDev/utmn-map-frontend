@@ -39,6 +39,12 @@ export const api = {
   async getObjects(buildingId: string): Promise<GetObjectsResponse> {
     const response = await fetch(`${API_BASE_URL}/api/buildings/${buildingId}/objects`)
     const data = await handleResponse<GetObjectsResponse>(response)
+    // У здания без плана бэкенд отдаёт null вместо пустых списков
+    data.objects.floors = (data.objects.floors ?? []).map((floor) => ({
+      ...floor,
+      objects: floor.objects ?? [],
+      background: floor.background ?? [],
+    }))
     return data
   },
 
@@ -67,7 +73,7 @@ export const api = {
     return handleResponse<{ nodes: Node[] }>(response)
   },
 
-  async buildRoute(buildingId: string, request: BuildRouteRequest): Promise<{ route: Connection[] }> {
+  async buildRoute(buildingId: string, request: BuildRouteRequest): Promise<{ edges: Connection[] }> {
     const response = await fetch(`${API_BASE_URL}/api/buildings/${buildingId}/route`, {
       method: 'POST',
       headers: {
@@ -75,7 +81,7 @@ export const api = {
       },
       body: JSON.stringify(request),
     })
-    return handleResponse<{ route: Connection[] }>(response)
+    return handleResponse<{ edges: Connection[] }>(response)
   },
 
   async search(buildingId: string, query?: string, categories?: string[]): Promise<{ results: SearchResult[] }> {

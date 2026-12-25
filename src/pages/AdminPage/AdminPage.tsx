@@ -1,136 +1,78 @@
 import React, { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import BuildingGrid from '../../components/BuildingGrid/BuildingGrid'
+import gridStyles from '../../components/BuildingGrid/BuildingGrid.module.css'
 import CreateBuildingModal from '../../components/CreateBuildingModal/CreateBuildingModal'
-import { api } from '../../services/public.api'
+import Error from '../../components/Error/Error'
+import Header from '../../components/Header/Header'
+import LoadingScreen from '../../components/LoadingScreen/LoadingScreen'
+import { useBuildings } from '../../hooks/useBuildings'
+import { adminApi } from '../../services/admin.api'
 import { useAuth } from '../../services/auth/AuthContext'
 import { Building } from '../../services/interfaces/building'
-import './AdminPage.css'
-import Header from '../../components/Header/Header'
-import { adminApi } from '../../services/admin.api'
+import pageStyles from '../BuildingsPage/BuildingsPage.module.css'
+import styles from './AdminPage.module.css'
 
 const AdminPage: React.FC = () => {
-  const { logout, isAuthenticated } = useAuth()
-  const navigate = useNavigate()
-  const [buildings, setBuildings] = useState<Building[]>([])
-  const [loading, setLoading] = useState<boolean>(true)
-  const [error, setError] = useState<string | null>(null)
+  const { logout } = useAuth()
+  const { buildings, error, loading, reload } = useBuildings()
   const [isModalOpen, setIsModalOpen] = useState(false)
-  const [contextMenu, setContextMenu] = useState<{ x: number; y: number; buildingId: string } | null>(null)
-  const [deletingBuildingId, setDeletingBuildingId] = useState<string | null>(null)
-
-  const fetchBuildings = async () => {
-    try {
-      setLoading(true)
-      const response = await api.getBuildings()
-      if (response && response.buildings && Array.isArray(response.buildings)) {
-        setBuildings(response.buildings)
-      } else {
-        throw new Error('Некорректный формат данных: ожидался объект с полем buildings')
-      }
-    } catch (err) {
-      setError('Не удалось загрузить список строений')
-    } finally {
-      setLoading(false)
-    }
-  }
+  const [contextMenu, setContextMenu] = useState<{ x: number; y: number; building: Building } | null>(null)
+  const [deletingId, setDeletingId] = useState<string | null>(null)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!isAuthenticated) {
-      navigate('/login')
-      return
+    const close = () => setContextMenu(null)
+    const closeOnEscape = (e: KeyboardEvent) => e.key === 'Escape' && close()
+    document.addEventListener('click', close)
+    document.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.removeEventListener('click', close)
+      document.removeEventListener('keydown', closeOnEscape)
     }
-    fetchBuildings()
-  }, [isAuthenticated, navigate])
-
-  const handleNewBuilding = async (buildingData: { name: string; address: string }) => {
-    try {
-      await adminApi.createBuilding(buildingData)
-      await fetchBuildings() // Перезагружаем список зданий после создания
-      setIsModalOpen(false)
-    } catch (err) {
-      console.error('Error creating building:', err)
-      setError('Не удалось создать здание')
-    }
-  }
-
-  useEffect(() => {
-    const handleClickOutside = () => setContextMenu(null)
-    document.addEventListener('click', handleClickOutside)
-    return () => document.removeEventListener('click', handleClickOutside)
   }, [])
 
-  const handleBuildingClick = (buildingId: string) => {
-    navigate(`/admin/${buildingId}`)
-  }
-
-  const handleContextMenu = (e: React.MouseEvent, buildingId: string) => {
-    e.preventDefault()
-    setContextMenu({ x: e.clientX, y: e.clientY, buildingId })
-  }
-
-  const handleDeleteBuilding = async (buildingId: string) => {
+  const handleDelete = async (building: Building) => {
+    if (!window.confirm(`Удалить здание «${building.name}» вместе с планом? Вернуть его будет нельзя.`)) return
+    setDeletingId(building.id)
+    setDeleteError(null)
     try {
-      setDeletingBuildingId(buildingId)
-      await adminApi.deleteBuilding(buildingId)
-      await fetchBuildings() // Перезагружаем список зданий после удаления
-      setDeletingBuildingId(null)
-    } catch (err) {
-      console.error('Ошибка удаления здания:', err)
-      setDeletingBuildingId(null)
+      await adminApi.deleteBuilding(building.id)
+      reload()
+    } catch {
+      setDeleteError(`Не удалось удалить здание «${building.name}».`)
+    } finally {
+      setDeletingId(null)
     }
-    setContextMenu(null)
-  }
-
-  const handleLogout = async () => {
-    await logout()
-    navigate('/login')
-  }
-
-  if (!isAuthenticated) {
-    return null
   }
 
   return (
-    <div className="admin-page">
-      <Header title="Админ-панель" showLogOut={true} onLogout={handleLogout} />
-      <main className="admin-content">
-        {loading && <p>Загрузка строений...</p>}
-        {error && <p className="error-message">{error}</p>}
-
-        <div className="buildings-board">
-          <h2>Доступные строения</h2>
-          <div className="buildings-grid">
-            {buildings.map((building) => (
-              <div
-                key={building.id}
-                className={`building-card ${deletingBuildingId === building.id ? 'deleting' : ''}`}
-                onClick={() => handleBuildingClick(building.id)}
-                onContextMenu={(e) => handleContextMenu(e, building.id)}
-              >
-                <div className="building-card-content">
-                  <h3>{building.name}</h3>
-                  <div className="address-container">{renderAddress(building.address)}</div>
-                </div>
-              </div>
-            ))}
-            <div className="building-card add-card" onClick={() => setIsModalOpen(true)}>
-              <div className="building-card-content plus-card">
-                <span>+</span>
-              </div>
-            </div>
-          </div>
-        </div>
+    <>
+      <Header title="Админ-панель" showLogOut onLogout={logout} />
+      <main className={pageStyles.content}>
+        <h2>Доступные строения</h2>
+        {loading && <LoadingScreen text="Загрузка строений..." />}
+        {error && <Error message="Не удалось загрузить список строений." onRetry={reload} />}
+        {deleteError && <Error message={deleteError} />}
+        {buildings && (
+          <BuildingGrid
+            buildings={buildings}
+            basePath="/admin"
+            deletingId={deletingId}
+            onContextMenu={(e, building) => {
+              e.preventDefault()
+              setContextMenu({ x: e.clientX, y: e.clientY, building })
+            }}
+          >
+            <button type="button" className={gridStyles.add} onClick={() => setIsModalOpen(true)}>
+              + Создать корпус
+            </button>
+          </BuildingGrid>
+        )}
       </main>
 
       {contextMenu && (
-        <div
-          className="context-menu"
-          style={{
-            top: contextMenu.y,
-            left: contextMenu.x,
-          }}
-        >
-          <button onClick={() => handleDeleteBuilding(contextMenu.buildingId)}>
+        <div className={styles.contextMenu} style={{ top: contextMenu.y, left: contextMenu.x }}>
+          <button type="button" autoFocus onClick={() => handleDelete(contextMenu.building)}>
             Удалить здание
           </button>
         </div>
@@ -138,23 +80,16 @@ const AdminPage: React.FC = () => {
 
       {isModalOpen && (
         <CreateBuildingModal
-          onSave={handleNewBuilding}
+          onSave={async (building) => {
+            await adminApi.createBuilding(building)
+            setIsModalOpen(false)
+            reload()
+          }}
           onCancel={() => setIsModalOpen(false)}
         />
       )}
-    </div>
+    </>
   )
-}
-
-const renderAddress = (address: string | undefined | null) => {
-  if (!address) {
-    return <p className="address-line">Адрес не указан</p>
-  }
-  return address.split('\n').map((line, index) => (
-    <p key={index} className="address-line">
-      {line}
-    </p>
-  ))
 }
 
 export default AdminPage

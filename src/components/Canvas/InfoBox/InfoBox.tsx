@@ -1,171 +1,64 @@
-import { useState } from 'react'
+import { ReactNode } from 'react'
+import { Building } from '../../../services/interfaces/building'
+import { Door, Object as MapObject } from '../../../services/interfaces/object'
+import { objectType } from '../../../utils/places'
+import { OBJECT_TYPE_LABELS } from '../objectTypeLabels'
 import styles from './InfoBox.module.css'
 
 interface InfoBoxProps {
-  buildingData?: {
-    name: string
-    address: string
-    description: string
-  }
-  selectedObject?:
-    | {
-        name: string
-        alias: string
-        description: string
-        type: string
-        position: {
-          x: number
-          y: number
-        }
-      }
-    | {
-        id: string
-        object_id: string
-        type: 'door'
-        position: { x: number; y: number; width: number; height: number }
-      }
-  floorNumber?: number
-  doorName?: string
-  linkedObjectName?: string
+  building: Building
+  object?: MapObject
+  /** Дверь помещения object. */
+  door?: Door
 }
 
-export const InfoBox: React.FC<InfoBoxProps> = ({ buildingData, selectedObject, floorNumber, doorName, linkedObjectName }) => {
-  const [routeOptions, setRouteOptions] = useState({
-    route: false,
-    showObjects: false,
-    showFloor: false,
-    showBackground: false,
-  })
+const Section: React.FC<{ title: string; rows: [string, ReactNode][] }> = ({ title, rows }) => (
+  <section className={styles['info-section']}>
+    <h2 className={styles['info-title']}>{title}</h2>
+    <dl>
+      {rows.map(([label, value]) => (
+        <div className={styles['info-row']} key={label}>
+          <dt className={styles['info-label']}>{label}</dt>
+          <dd className={styles['info-value']}>{value || '-'}</dd>
+        </div>
+      ))}
+    </dl>
+  </section>
+)
 
-  const handleCheckboxChange = (option: keyof typeof routeOptions) => {
-    setRouteOptions((prev) => ({
-      ...prev,
-      [option]: !prev[option],
-    }))
-  }
-
-  function isDoor(obj: InfoBoxProps['selectedObject']): obj is { id: string; object_id: string; type: 'door'; position: { x: number; y: number; width: number; height: number } } {
-    return !!obj && obj.type === 'door';
-  }
-
-  return (
-    <div className={styles['info-box']}>
-      <div className={styles['info-section']}>
-        <h3 className={styles['info-title']}>Свойства корпуса</h3>
-        <div className={styles['info-row']}>
-          <span className={styles['info-label']}>Имя</span>
-          <span className={styles['info-value']}>{buildingData?.name || '-'}</span>
-        </div>
-        <div className={styles['info-row']}>
-          <span className={styles['info-label']}>Адрес</span>
-          <span className={styles['info-value']}>{buildingData?.address || '-'}</span>
-        </div>
-        <div className={styles['info-row']}>
-          <span className={styles['info-label']}>Описание</span>
-          <span className={styles['info-value']}>{buildingData?.description || '-'}</span>
-        </div>
-      </div>
-
-      {selectedObject && (
-        <div className={styles['info-section']}>
-          {isDoor(selectedObject) ? (
-            <>
-              <h3 className={styles['info-title']}>Свойства двери</h3>
-              <div className={styles['info-row']}>
-                <span className={styles['info-label']}>Имя двери</span>
-                <span className={styles['info-value']}>{doorName || selectedObject.id}</span>
-              </div>
-              <div className={styles['info-row']}>
-                <span className={styles['info-label']}>Привязанный объект</span>
-                <span className={styles['info-value']}>{linkedObjectName || selectedObject.object_id}</span>
-              </div>
-              <div className={styles['info-row']}>
-                <span className={styles['info-label']}>Координаты</span>
-                <span className={styles['info-value']}>
-                  X {selectedObject.position.x} Y {selectedObject.position.y}
-                </span>
-              </div>
-              <div className={styles['info-row']}>
-                <span className={styles['info-label']}>Размер</span>
-                <span className={styles['info-value']}>
-                  {selectedObject.position.width} x {selectedObject.position.height}
-                </span>
-              </div>
-            </>
-          ) : (
-            <>
-              <h3 className={styles['info-title']}>Свойства объекта</h3>
-              <div className={styles['info-row']}>
-                <span className={styles['info-label']}>Имя</span>
-                <span className={styles['info-value']}>{selectedObject.name || '-'}</span>
-              </div>
-              <div className={styles['info-row']}>
-                <span className={styles['info-label']}>Доп информация</span>
-                <span className={styles['info-value']}>{selectedObject.alias || '-'}</span>
-              </div>
-              <div className={styles['info-row']}>
-                <span className={styles['info-label']}>Описание</span>
-                <span className={styles['info-value']}>{selectedObject.description || '-'}</span>
-              </div>
-              <div className={styles['info-row']}>
-                <span className={styles['info-label']}>Тип</span>
-                <span className={styles['info-value']}>{selectedObject.type || '-'}</span>
-              </div>
-              <div className={styles['info-row']}>
-                <span className={styles['info-label']}>Координаты</span>
-                <span className={styles['info-value']}>
-                  X {selectedObject.position?.x || 0} Y {selectedObject.position?.y || 0}
-                </span>
-              </div>
-            </>
-          )}
-        </div>
-      )}
-
-      <div className={styles['info-section']}>
-        <h3 className={styles['info-title']}></h3>
-        <div className={styles['info-row']}>
-          <label className={styles['checkbox-container']}>
-            <input type="checkbox" checked={routeOptions.route} onChange={() => handleCheckboxChange('route')} />
-            <span className={styles['checkmark']}></span>
-            <span className={styles['info-label']}>Маршруты</span>
-          </label>
-        </div>
-
-        <div className={styles['info-row']}>
-          <label className={styles['checkbox-container']}>
-            <input
-              type="checkbox"
-              checked={routeOptions.showObjects}
-              onChange={() => handleCheckboxChange('showObjects')}
-            />
-            <span className={styles['checkmark']}></span>
-            <span className={styles['info-label']}>Объекты</span>
-          </label>
-        </div>
-        <div className={styles['info-row']}>
-          <label className={styles['checkbox-container']}>
-            <input
-              type="checkbox"
-              checked={routeOptions.showFloor}
-              onChange={() => handleCheckboxChange('showFloor')}
-            />
-            <span className={styles['checkmark']}></span>
-            <span className={styles['info-label']}>Пол</span>
-          </label>
-        </div>
-        <div className={styles['info-row']}>
-          <label className={styles['checkbox-container']}>
-            <input
-              type="checkbox"
-              checked={routeOptions.showBackground}
-              onChange={() => handleCheckboxChange('showBackground')}
-            />
-            <span className={styles['checkmark']}></span>
-            <span className={styles['info-label']}>Фон-план</span>
-          </label>
-        </div>
-      </div>
-    </div>
-  )
-}
+export const InfoBox: React.FC<InfoBoxProps> = ({ building, object, door }) => (
+  <aside className={styles['info-box']} aria-label="Свойства">
+    <Section
+      title="Свойства корпуса"
+      rows={[
+        ['Имя', building.name],
+        ['Адрес', building.address],
+      ]}
+    />
+    {object && door && (
+      <Section
+        title="Свойства двери"
+        rows={[
+          ['Привязанный объект', object.name],
+          ['Номер двери', `${object.doors.indexOf(door) + 1} из ${object.doors.length}`],
+          ['Координаты', `X ${door.x} Y ${door.y}`],
+          ['Размер', `${door.width} x ${door.height}`],
+        ]}
+      />
+    )}
+    {object && !door && (
+      <Section
+        title="Свойства объекта"
+        rows={[
+          ['Имя', object.name],
+          ['Доп. информация', object.alias],
+          ['Описание', object.description],
+          ['Тип', OBJECT_TYPE_LABELS[objectType(object)]],
+          ['Координаты', `X ${object.x} Y ${object.y}`],
+          ['Размер', `${object.width} x ${object.height}`],
+        ]}
+      />
+    )}
+    {!object && <p className={styles['info-hint']}>Нажмите на объект или дверь, чтобы увидеть свойства.</p>}
+  </aside>
+)
