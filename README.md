@@ -61,6 +61,24 @@ npm run start
 http://localhost:3000
 ```
 
+## Админка без входа через Telegram
+
+Для локальной разработки можно не поднимать `authapi` и бота:
+
+1. В `../utmn-map-go-backend/config/adminapi.yaml` задайте `jwt_secret` не короче 32 символов и запустите `adminapi`.
+2. Выпустите себе токен администратора и перезапустите фронтенд:
+
+   ```bash
+   npm run dev:token
+   npm run start
+   ```
+
+3. Откройте `http://localhost:3000/admin`.
+
+Токен действует 90 дней и лежит в `.env.development.local`, который не попадает в git. Он работает только при `npm run start` и только если `REACT_APP_ADMIN_API` указывает на localhost. Чтобы вернуть обычный вход, удалите из файла строку `REACT_APP_DEV_ADMIN_TOKEN`.
+
+Если конфиг лежит в другом месте: `npm run dev:token -- /путь/к/adminapi.yaml`.
+
 ## Структура проекта
 
 - **`src/`** — исходный код проекта.

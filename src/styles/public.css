@@ -1,0 +1,40 @@
+/* Оформление страниц для посетителей. Админка его не подключает и выглядит по-своему. */
+.public {
+  --ink: #0f3f60;
+  --muted: #51697a;
+  --action: #0a6ebd;
+  --route: #d63a12;
+  --sky: #dcebf6;
+  --ground: #e9eff3;
+  --line: #ccd8e0;
+
+  --background-color: #ffffff;
+  --text-color: var(--ink);
+  --label-color: var(--muted);
+  --primary-color: var(--ink);
+  --button-bg: #ffffff;
+  --button-bg-hover: var(--sky);
+  --button-text: var(--ink);
+  --button-text-active: #ffffff;
+  --border-color: var(--line);
+  --tooltip-text: var(--ink);
+
+  color: var(--ink);
+  font-family:
+    'Golos Text',
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+}
+
+.public .btn {
+  min-height: 44px;
+  border-radius: 10px;
+  font-weight: 600;
+}
+
+.public .btn.primary:hover:not(:disabled) {
+  background: #0a2f49;
+}

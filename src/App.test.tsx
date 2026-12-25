@@ -44,8 +44,66 @@ const choose = async (field: string, query: string, option: RegExp) => {
   const input = await screen.findByRole('combobox', { name: field })
   userEvent.clear(input)
   userEvent.type(input, query)
-  userEvent.click(within(screen.getByRole('listbox', { name: field })).getByRole('option', { name: option }))
+  // Пометка «маршрут не размечен» появляется, когда загрузится граф
+  userEvent.click(await within(screen.getByRole('listbox', { name: field })).findByRole('option', { name: option }))
 }
+
+// В jsdom нет PointerEvent, а план без размеров рисуется в масштабе 1:1 от левого верхнего угла
+const pointer = (type: string, x: number, y: number) => {
+  const event = new MouseEvent(type, { bubbles: true, clientX: x, clientY: y })
+  fireEvent(screen.getByRole('img', { name: /План здания/ }), Object.assign(event, { pointerId: 1 }))
+}
+const click = (x: number, y: number) => {
+  pointer('pointerdown', x, y)
+  pointer('pointerup', x, y)
+}
+
+describe('маршрут двумя кликами по плану', () => {
+  const clickRoom = (label: string, floor: string) => {
+    const { x, y, width, height } = findPlace(label, floor).objects[0]
+    click(x + width / 2, y + height / 2)
+  }
+  // Роутер обновляет адрес отложенно, поэтому значения ждём
+  const expectRoute = (from: string, to: string) =>
+    waitFor(() => {
+      expect(screen.getByRole('combobox', { name: 'Откуда' })).toHaveValue(from)
+      expect(screen.getByRole('combobox', { name: 'Куда' })).toHaveValue(to)
+    })
+
+  beforeEach(async () => {
+    HTMLCanvasElement.prototype.setPointerCapture = () => undefined
+    open(BUILDING_PATH)
+    // Страница готова, когда в поиске появилась пометка
+    userEvent.type(await screen.findByRole('combobox', { name: 'Куда' }), '118')
+    await screen.findByRole('option', { name: /маршрут не размечен/ })
+    userEvent.keyboard('{esc}')
+  })
+
+  it('первый клик — откуда, второй — куда, третий начинает новый маршрут', async () => {
+    clickRoom('115', '1 этаж')
+    await expectRoute('115, 1 этаж', '')
+    // Двойной клик по той же комнате ничего не портит
+    clickRoom('115', '1 этаж')
+    await expectRoute('115, 1 этаж', '')
+
+    clickRoom('117', '1 этаж')
+    expect(await screen.findByRole('button', { name: '117 1 этаж' })).toBeInTheDocument()
+    await expectRoute('115, 1 этаж', '117, 1 этаж')
+
+    clickRoom('100', '1 этаж')
+    await expectRoute('100, 1 этаж', '')
+    expect(screen.queryByRole('button', { name: '117 1 этаж' })).not.toBeInTheDocument()
+  })
+
+  it('место без разметки не становится точкой маршрута', async () => {
+    clickRoom('115', '1 этаж')
+    await expectRoute('115, 1 этаж', '')
+    userEvent.click(screen.getByRole('button', { name: '2 этаж' }))
+    clickRoom('118', '2 этаж')
+    expect(await screen.findByText('Маршруты сюда пока не размечены.')).toBeInTheDocument()
+    await expectRoute('115, 1 этаж', '')
+  })
+})
 
 describe('построение маршрута', () => {
   it('план открывается без входа, маршрут запрашивается между дверями и описывается по шагам', async () => {
@@ -101,9 +159,55 @@ describe('построение маршрута', () => {
   it('честно говорит, что для места маршруты не размечены', async () => {
     open(BUILDING_PATH)
     await choose('Откуда', '115', /^115\s*1 этаж$/)
-    await choose('Куда', '118', /^118\s*2 этаж$/)
+    await choose('Куда', '118', /^118\s*маршрут не размечен\s*2 этаж$/)
     expect(await screen.findByRole('alert')).toHaveTextContent('Для места «118» маршруты пока не размечены')
     expect(routeRequests()).toHaveLength(0)
+  })
+})
+
+describe('готовый маршрут', () => {
+  it('ведёт по этажам кнопкой «Я на этаже»', async () => {
+    open(BUILDING_PATH)
+    await choose('Откуда', '401', /^401\s*4 этаж$/)
+    await choose('Куда', '115', /^115\s*1 этаж$/)
+    userEvent.click(await screen.findByRole('button', { name: 'Я на 1 этаже' }))
+    expect(screen.getByRole('button', { name: '1 этаж, на маршруте' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByRole('button', { name: /^Я на/ })).not.toBeInTheDocument()
+    expect(screen.getByText('Последний участок: до «115»')).toBeInTheDocument()
+
+    // Вернулись к началу — кнопка снова ведёт дальше
+    userEvent.click(screen.getByRole('button', { name: '401 4 этаж' }))
+    expect(screen.getByRole('button', { name: 'Я на 1 этаже' })).toBeInTheDocument()
+    // Этажи, которые проходят по лестнице, не отмечены
+    expect(screen.getByRole('button', { name: '2 этаж' })).toBeInTheDocument()
+  })
+
+  it('хранится в адресе: открывается по ссылке, а закрытие её очищает', async () => {
+    const [from, to] = [findPlace('401', '4 этаж'), findPlace('115', '1 этаж')].map((p) => p.objects[0].id)
+    open(`${BUILDING_PATH}?from=${from}&to=${to}`)
+    expect(await screen.findByRole('button', { name: '401 4 этаж' })).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Куда' })).toHaveValue('115, 1 этаж')
+
+    userEvent.click(screen.getByRole('button', { name: 'Поменять направление' }))
+    expect(window.location.search).toBe(`?from=${to}&to=${from}`)
+    userEvent.click(await screen.findByRole('button', { name: 'Закрыть маршрут' }))
+    expect(window.location.search).toBe('')
+  })
+})
+
+describe('помещения на этаже', () => {
+  it('список остаётся после выбора', async () => {
+    open(BUILDING_PATH)
+    userEvent.click(await screen.findByRole('button', { name: 'Спортзал' }))
+    expect(screen.getByRole('combobox', { name: 'Откуда' })).toHaveValue('Спортзал, 1 этаж')
+    expect(screen.getByRole('button', { name: 'Спортзал' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Столовая' })).toBeInTheDocument()
+  })
+
+  it('в карточке места без разметки сразу сказано, что маршрута нет', async () => {
+    open(`${BUILDING_PATH}/object/${findPlace('118', '2 этаж').objects[0].id}`)
+    expect(await screen.findByText('Маршруты сюда пока не размечены.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Сюда' })).not.toBeInTheDocument()
   })
 })
 
@@ -117,6 +221,20 @@ describe('поиск места', () => {
     expect(screen.getByText(/Ничего не найдено/)).toBeInTheDocument()
     userEvent.type(input, '{esc}')
     expect(input).toHaveValue('115, 1 этаж')
+  })
+})
+
+describe('поиск аудитории с буквой', () => {
+  it.each(['101а', '101А', '101a'])('находит 101a по запросу «%s»', async (query) => {
+    open(BUILDING_PATH)
+    await choose('Откуда', query, /^101a\s*1 этаж$/)
+    expect(screen.getByRole('combobox', { name: 'Откуда' })).toHaveValue('101a, 1 этаж')
+  })
+
+  it('находит 100b по запросу «100б» и не ломает обычные слова', async () => {
+    open(BUILDING_PATH)
+    await choose('Откуда', '100б', /^100b\s*1 этаж$/)
+    await choose('Куда', 'столовая', /^Столовая\s*1 этаж$/)
   })
 })
 
@@ -187,6 +305,21 @@ describe('ссылка на помещение', () => {
   })
 })
 
+describe('лестница на плане', () => {
+  const stairs = building.objects.floors
+    .find(({ floor }) => floor.name === '1 этаж')!
+    .objects.find((object) => object.name.trim() === 'Лестница 2')!
+
+  it('выбирается началом маршрута, но не попадает в поиск', async () => {
+    open(`${BUILDING_PATH}/object/${stairs.id}`)
+    userEvent.click(await screen.findByRole('button', { name: 'Отсюда' }))
+    expect(screen.getByRole('combobox', { name: 'Откуда' })).toHaveValue('Лестница 2, 1 этаж')
+
+    userEvent.type(screen.getByRole('combobox', { name: 'Куда' }), 'лестница 3')
+    expect(screen.getByText(/Ничего не найдено/)).toBeInTheDocument()
+  })
+})
+
 describe('редактор плана', () => {
   const floorId = building.objects.floors[1].floor.id
   const room = building.objects.floors[1].objects[0]
@@ -195,16 +328,6 @@ describe('редактор плана', () => {
     localStorage.setItem('access_token', 'access')
     localStorage.setItem('refresh_token', 'refresh')
   })
-
-  // В jsdom нет PointerEvent, а план без размеров рисуется в масштабе 1:1 от левого верхнего угла
-  const pointer = (type: string, x: number, y: number) => {
-    const event = new MouseEvent(type, { bubbles: true, clientX: x, clientY: y })
-    fireEvent(screen.getByRole('img', { name: /План здания/ }), Object.assign(event, { pointerId: 1 }))
-  }
-  const click = (x: number, y: number) => {
-    pointer('pointerdown', x, y)
-    pointer('pointerup', x, y)
-  }
 
   const openEditor = async () => {
     HTMLCanvasElement.prototype.setPointerCapture = () => undefined

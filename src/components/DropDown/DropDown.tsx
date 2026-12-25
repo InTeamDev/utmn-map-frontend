@@ -1,26 +1,38 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react'
-import CabinetIcon from '../../assets/Point Icon.svg'
+import { Icon, IconName } from '../icons'
 import styles from './DropDown.module.css'
 
 export interface DropdownOption {
   value: string
   label: string
   hint?: string
-  icon?: string
+  icon?: IconName
+  /** Предупреждение под названием. */
+  note?: string
   /** Другие слова, по которым вариант тоже находится. */
   keywords?: string
 }
 
 interface DropdownProps {
   label: string
+  /** Точка слева такая же, как у этого места на плане. */
+  marker: 'start' | 'end'
   options: DropdownOption[]
   value: string | null
   onChange: (value: string | null) => void
 }
 
-const normalize = (text: string) => text.toLowerCase().replace(/ё/g, 'е')
+// В базе у аудиторий латинские буквы (101a, 100b), а набирают их обычно кириллицей
+const CYRILLIC = 'абсеорхукмт'
+const LATIN = 'abceopxykmt'
 
-const Dropdown: React.FC<DropdownProps> = ({ label, options, value, onChange }) => {
+const normalize = (text: string) =>
+  text
+    .toLowerCase()
+    .replace(/ё/g, 'е')
+    .replace(/[абсеорхукмт]/g, (letter) => LATIN[CYRILLIC.indexOf(letter)])
+
+const Dropdown: React.FC<DropdownProps> = ({ label, marker, options, value, onChange }) => {
   const id = useId()
   const rootRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -88,7 +100,7 @@ const Dropdown: React.FC<DropdownProps> = ({ label, options, value, onChange }) 
       }}
     >
       <div className={styles.innerBox}>
-        <img className={styles.iconLeft} src={CabinetIcon} alt="" width={28} height={28} />
+        <span className={`${styles.marker} ${styles[marker]}`} />
         <input
           ref={inputRef}
           id={`${id}-input`}
@@ -126,7 +138,7 @@ const Dropdown: React.FC<DropdownProps> = ({ label, options, value, onChange }) 
               inputRef.current?.focus()
             }}
           >
-            ×
+            <Icon name="close" size={18} />
           </button>
         )}
       </div>
@@ -146,8 +158,11 @@ const Dropdown: React.FC<DropdownProps> = ({ label, options, value, onChange }) 
                 inputRef.current?.blur() // на телефоне убирает клавиатуру с карты
               }}
             >
-              {option.icon && <img src={option.icon} alt="" className={styles.optionIcon} />}
-              <span className={styles.optionLabel}>{option.label}</span>
+              <span className={styles.optionIcon}>{option.icon && <Icon name={option.icon} />}</span>
+              <span className={styles.optionLabel}>
+                {option.label}
+                {option.note && <span className={styles.note}> {option.note}</span>}
+              </span>
               {option.hint && <span className={styles.hint}>{option.hint}</span>}
             </li>
           ))}

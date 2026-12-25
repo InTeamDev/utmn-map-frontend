@@ -47,3 +47,43 @@ it('сбой сервера при обновлении не разлогини�
   await expect(session.fetch('/a')).rejects.toMatchObject({ status: 500 })
   expect(session.isActive()).toBe(true)
 })
+
+describe('локальный токен разработчика', () => {
+  const ENV = process.env
+  afterEach(() => {
+    process.env = ENV
+  })
+
+  const load = (env: Record<string, string>) => {
+    process.env = { ...ENV, REACT_APP_DEV_ADMIN_TOKEN: 'dev', REACT_APP_ADMIN_API: 'http://localhost:8001', ...env }
+    let loaded!: typeof session
+    jest.isolateModules(() => {
+      loaded = jest.requireActual('./session').session
+    })
+    return loaded
+  }
+
+  beforeEach(() => localStorage.clear())
+
+  it('пускает без входа только в разработке и только с локальным adminapi', async () => {
+    expect(load({ NODE_ENV: 'production' }).isActive()).toBe(false)
+    expect(load({ NODE_ENV: 'development', REACT_APP_ADMIN_API: 'https://localhost.example.com' }).isActive()).toBe(
+      false,
+    )
+
+    const dev = load({ NODE_ENV: 'development' })
+    fetchMock.mockResolvedValue(reply(200))
+    await dev.fetch('/a')
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe('Bearer dev')
+  })
+
+  it('если его не приняли, отправляет на вход и не обращается к authapi', async () => {
+    const dev = load({ NODE_ENV: 'development' })
+    const error = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+    fetchMock.mockResolvedValue(reply(401))
+    await expect(dev.fetch('/a')).rejects.toMatchObject({ status: 401 })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(error).toHaveBeenCalledWith(expect.stringContaining('npm run dev:token'))
+    expect(dev.isActive()).toBe(false)
+  })
+})

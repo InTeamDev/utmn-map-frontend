@@ -1,5 +1,6 @@
 import React from 'react'
 import { RoutePoint } from '../../utils/route'
+import { Icon } from '../icons'
 import styles from './RoutePanel.module.css'
 
 interface RoutePanelProps {
@@ -8,29 +9,40 @@ interface RoutePanelProps {
   steps: number
   /** Этаж, который сейчас на экране: его точки выделены. */
   floorId: string
-  onSelectPoint: (point: RoutePoint) => void
-  onReverse: () => void
+  /** Кнопка перехода к следующему участку; на последнем её нет. */
+  next?: { label: string; onClick: () => void }
+  onSelectPoint: (point: RoutePoint, index: number) => void
   onClose: () => void
 }
 
-const CIRCLES = {
-  start: styles.startCircle,
-  intermediate: styles.intermediateCircle,
-  end: styles.endCircle,
-}
-
-const RoutePanel: React.FC<RoutePanelProps> = ({ points, time, steps, floorId, onSelectPoint, onReverse, onClose }) => (
+const RoutePanel: React.FC<RoutePanelProps> = ({ points, time, steps, floorId, next, onSelectPoint, onClose }) => (
   <section className={styles.panel} aria-label="Маршрут">
+    <div className={styles.summary}>
+      <p>
+        <strong className={styles.time}>{time}</strong> <span className={styles.steps}>около {steps} шагов</span>
+      </p>
+      <button type="button" className={styles.closeBtn} onClick={onClose} aria-label="Закрыть маршрут">
+        <Icon name="close" />
+      </button>
+    </div>
+    {next && (
+      <button type="button" className={`btn primary ${styles.next}`} onClick={next.onClick}>
+        {next.label}
+      </button>
+    )}
+    {!next && points.length > 2 && (
+      <p className={styles.lastLeg} role="status">
+        Последний участок: до «{points[points.length - 1].label}»
+      </p>
+    )}
     <ol className={styles.pointsList}>
       {points.map((point, idx) => (
-        <li key={idx}>
-          <button
-            type="button"
-            className={`${styles.pointRow} ${point.floorId === floorId ? styles.currentFloor : ''}`}
-            onClick={() => onSelectPoint(point)}
-          >
-            <span className={CIRCLES[point.type]} />
-            <span>
+        <li key={idx} className={point.floorId === floorId ? styles.currentFloor : undefined}>
+          <button type="button" className={styles.pointRow} onClick={() => onSelectPoint(point, idx)}>
+            <span className={`${styles.marker} ${styles[point.type]}`}>
+              {point.type === 'intermediate' && <Icon name="stair" size={16} />}
+            </span>
+            <span className={styles.pointText}>
               <span className={styles.pointLabel}>{point.label}</span>{' '}
               <span className={styles.pointDesc}>{point.description}</span>
             </span>
@@ -38,18 +50,6 @@ const RoutePanel: React.FC<RoutePanelProps> = ({ points, time, steps, floorId, o
         </li>
       ))}
     </ol>
-    <div className={styles.footer}>
-      <div className={styles.routeInfo}>
-        <span>⏰ ~{time}</span>
-        <span>🥾 Шагов: {steps}</span>
-      </div>
-      <button type="button" className={styles.reverseBtn} onClick={onReverse} aria-label="Поменять направление">
-        <span aria-hidden="true">↕️</span>
-      </button>
-      <button type="button" className={styles.closeBtn} onClick={onClose} aria-label="Закрыть маршрут">
-        <span aria-hidden="true">✖️</span>
-      </button>
-    </div>
   </section>
 )
 
