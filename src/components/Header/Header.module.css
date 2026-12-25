@@ -1,67 +1,72 @@
 .header {
-  width: 100%;
-  height: 48px;
-  background: #b3e6ff;
-  display: flex;
-  align-items: center;
-  padding: 0 20px;
-  box-sizing: border-box;
-  position: fixed;
+  position: sticky;
   top: 0;
-  left: 0;
   z-index: 100;
-}
-
-.headerContent {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
   width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between; /* Распределяет пространство между left и кнопкой */
+  height: var(--header-height);
+  padding: 0 20px;
+  background: #b3e6ff;
 }
 
-.left {
+.home {
   display: flex;
-  align-items: center;
-  gap: 12px; /* Отступ между логотипом и заголовком */
+  flex: none;
 }
 
 .logo {
-  height: 44px;
   width: auto;
+  height: 44px;
 }
 
-.headerTitle {
+.title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
   color: #0f3f60;
   font-size: 20px;
   font-weight: 600;
-  margin: 0;
-  white-space: nowrap; /* Запрет переноса текста */
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-/* Если кнопки нет, left займёт всё пространство */
-.headerContent:not(:has(.logoutButton)) .left {
-  flex-grow: 1;
-}
-
-/* Стили кнопки (оставляем ваши текущие) */
-.logoutButton {
-  background: #fff;
-  color: #0f3f60;
-  border: 2px solid #0f3f60;
-  border-radius: 6px;
-  padding: 6px 16px;
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s ease;
+.action {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 8px;
+  padding: 6px 16px;
+  border: 2px solid #0f3f60;
+  border-radius: 6px;
+  background: #fff;
+  color: #0f3f60;
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
 }
 
-.logoutButton:hover {
+.action:hover {
   background: #0f3f60;
   color: #fff;
-  transform: translateY(-1px);
-  box-shadow: 0 2px 4px rgba(15, 63, 96, 0.2);
+}
+
+@media (max-width: 668px) {
+  .header {
+    gap: 8px;
+    padding: 0 10px;
+  }
+
+  .title {
+    font-size: 17px;
+  }
+
+  .action {
+    padding: 6px 10px;
+  }
 }

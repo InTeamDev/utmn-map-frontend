@@ -1,0 +1,36 @@
+.overlay {
+  box-sizing: border-box;
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  display: flex;
+  padding: 16px;
+  overflow-y: auto;
+  background: rgba(10, 25, 36, 0.55);
+}
+
+.modal {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 460px;
+  margin: auto;
+  padding: 24px;
+  border-radius: 12px;
+  background: var(--background-color);
+}
+
+.modal h2 {
+  margin: 0 0 20px;
+  font-size: 22px;
+}
+
+.error {
+  margin: 0 0 16px;
+  color: var(--error-color);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}

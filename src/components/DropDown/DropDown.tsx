@@ -1,261 +1,165 @@
-import React, { useState, useEffect, useRef, useMemo, useCallback, memo } from 'react'
-import styles from './DropDown.module.css'
-import { motion } from 'framer-motion'
-import classNames from 'classnames'
-import { api } from '../../services/public.api'
-import { SearchResult, ObjectType, getObjectTypeById } from '../../services/interfaces/object'
-
-// Иконки для объектов
-import WardrobeIcon from '../../assets/wardrobe.svg'
-import KitchenIcon from '../../assets/kitchen.svg'
-import CafeteriaIcon from '../../assets/canteen.svg'
-import GymIcon from '../../assets/gym.svg'
-import ManToiletIcon from '../../assets/man-toilet.svg'
-import WomanToiletIcon from '../../assets/women-toilet.svg'
-import StairIcon from '../../assets/stair.svg'
-import DepartmentIcon from '../../assets/department.svg'
-import ChillZoneIcon from '../../assets/chill-zone.svg'
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react'
 import CabinetIcon from '../../assets/Point Icon.svg'
-import CafeIcon from '../../assets/cafe.svg'
+import styles from './DropDown.module.css'
 
-
-interface DropdownOption {
+export interface DropdownOption {
   value: string
   label: string
-  object_type_id?: number
+  hint?: string
+  icon?: string
+  /** Другие слова, по которым вариант тоже находится. */
+  keywords?: string
 }
 
 interface DropdownProps {
-  options?: DropdownOption[]
-  placeholder?: string
-  onChange: (value: string) => void
-  value?: string | null
-  small?: boolean
-  buildingId?: string
-  searchable?: boolean
+  label: string
+  options: DropdownOption[]
+  value: string | null
+  onChange: (value: string | null) => void
 }
 
-const containerAnimation = {
-  initial: { opacity: 0, y: 20 },
-  animate: { opacity: 1, y: 0 },
-  transition: { duration: 0.5 },
-}
+const normalize = (text: string) => text.toLowerCase().replace(/ё/g, 'е')
 
-const optionsListAnimation = {
-  initial: { opacity: 0, y: -10 },
-  animate: { opacity: 1, y: 0 },
-  transition: { duration: 0.2 },
-}
-
-const DropdownOption = memo(
-  ({ option, onSelect }: { option: DropdownOption; onSelect: (option: DropdownOption) => void }) => {
-    const getIcon = (typeId?: number) => {
-      if (!typeId) return null
-      const type = getObjectTypeById(typeId)
-      switch (type) {
-        case 'wardrobe':
-          return WardrobeIcon
-        case 'cafe':
-          return CafeIcon
-        case 'canteen':
-          return CafeteriaIcon
-        case 'gym':
-          return GymIcon
-        case 'man-toilet':
-          return ManToiletIcon
-        case 'woman-toilet':
-          return WomanToiletIcon
-        case 'stair':
-          return StairIcon
-        case 'cabinet':
-          return CabinetIcon
-        case 'department':
-          return DepartmentIcon
-        case 'chill-zone':
-          return ChillZoneIcon
-        default:
-          return null
-      }
-    }
-
-    const icon = getIcon(option.object_type_id)
-
-    return (
-      <motion.div
-        className={styles.option}
-        onClick={() => onSelect(option)}
-        whileHover={{ backgroundColor: '#f0f0f0' }}
-        transition={{ duration: 0.1 }}
-      >
-        {icon && <img src={icon} alt="" className={styles.optionIcon} />}
-        <span>{option.label}</span>
-      </motion.div>
-    )
-  },
-)
-
-DropdownOption.displayName = 'DropdownOption'
-
-const Dropdown: React.FC<DropdownProps> = ({
-  options = [],
-  placeholder = 'Select...',
-  onChange,
-  value = null,
-  small = false,
-  buildingId,
-  searchable = false,
-}) => {
-  const [inputValue, setInputValue] = useState('')
+const Dropdown: React.FC<DropdownProps> = ({ label, options, value, onChange }) => {
+  const id = useId()
+  const rootRef = useRef<HTMLDivElement>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
+  const listRef = useRef<HTMLUListElement>(null)
+  // null — пользователь ничего не печатает, в поле показываем выбранное место
+  const [query, setQuery] = useState<string | null>(null)
   const [isOpen, setIsOpen] = useState(false)
-  const [searchResults, setSearchResults] = useState<DropdownOption[]>([])
-  const [isSearching, setIsSearching] = useState(false)
-  const [isFirstOpen, setIsFirstOpen] = useState(true)
-  const dropdownRef = useRef<HTMLDivElement>(null)
-  const searchTimeout = useRef<NodeJS.Timeout>()
+  const [active, setActive] = useState(0)
 
-  const filteredOptions = useMemo(
-    () => searchable ? searchResults : options.filter((option) => option.label.toLowerCase().includes(inputValue.toLowerCase())),
-    [inputValue, options, searchable, searchResults],
-  )
+  const selected = options.find((option) => option.value === value)
+  const text = query ?? (selected ? [selected.label, selected.hint].filter(Boolean).join(', ') : '')
+
+  const filtered = useMemo(() => {
+    const words = normalize(query ?? '')
+      .split(/\s+/)
+      .filter(Boolean)
+    return options.filter((option) => {
+      const haystack = normalize(`${option.label} ${option.hint ?? ''} ${option.keywords ?? ''}`)
+      return words.every((word) => haystack.includes(word))
+    })
+  }, [options, query])
+
+  const close = () => {
+    setIsOpen(false)
+    setQuery(null)
+  }
+
+  const open = () => {
+    if (isOpen) return
+    setIsOpen(true)
+    setActive(Math.max(0, query === null ? options.findIndex((option) => option.value === value) : 0))
+  }
+
+  const select = (option: DropdownOption) => {
+    onChange(option.value)
+    close()
+  }
 
   useEffect(() => {
-    if (value !== null && value !== undefined) {
-      const selectedOption = options.find((option) => option.value === value)
-      setInputValue(selectedOption?.label || '')
-    } else {
-      setInputValue('')
-    }
-  }, [value, options])
+    if (isOpen) listRef.current?.children[active]?.scrollIntoView?.({ block: 'nearest' })
+  }, [active, isOpen])
 
-  const handleClickOutside = useCallback((event: MouseEvent) => {
-    if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-      setIsOpen(false)
-    }
-  }, [])
-
-  useEffect(() => {
-    document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
-  }, [handleClickOutside])
-
-  const loadAllObjects = useCallback(async () => {
-    if (!buildingId) return
-    setIsSearching(true)
-    try {
-      const response = await api.search(buildingId)
-      const mappedResults = response.results
-        .filter((result: SearchResult) => !result.preview.includes('IDK'))
-        .map((result: SearchResult) => ({
-          value: result.object_id,
-          label: result.preview,
-          object_type_id: result.object_type_id,
-        }))
-      setSearchResults(mappedResults)
-    } catch (error) {
-      console.error('Search error:', error)
-      setSearchResults([])
-    } finally {
-      setIsSearching(false)
-    }
-  }, [buildingId])
-
-  const handleInputChange = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const newValue = e.target.value
-    setInputValue(newValue)
-    setIsOpen(true)
-
-    if (searchable && buildingId) {
-      setIsSearching(true)
-      if (searchTimeout.current) {
-        clearTimeout(searchTimeout.current)
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault()
+      if (!isOpen) {
+        open()
+      } else if (filtered.length) {
+        setActive((active + (e.key === 'ArrowDown' ? 1 : filtered.length - 1)) % filtered.length)
       }
-
-      searchTimeout.current = setTimeout(async () => {
-        try {
-          const response = await api.search(buildingId, newValue)
-          const mappedResults = response.results
-            .filter((result: SearchResult) => !result.preview.includes('IDK'))
-            .map((result: SearchResult) => ({
-              value: result.object_id,
-              label: result.preview,
-              object_type_id: result.object_type_id,
-            }))
-          setSearchResults(mappedResults)
-        } catch (error) {
-          console.error('Search error:', error)
-          setSearchResults([])
-        } finally {
-          setIsSearching(false)
-        }
-      }, 300)
+    } else if (e.key === 'Enter' && isOpen) {
+      e.preventDefault()
+      if (filtered[active]) select(filtered[active])
+    } else if (e.key === 'Escape') {
+      close()
     }
-  }, [searchable, buildingId])
-
-  const handleOptionClick = useCallback(
-    (option: DropdownOption) => {
-      setInputValue(option.label)
-      onChange(option.value)
-      setIsOpen(false)
-    },
-    [onChange],
-  )
-
-  const handleKeyDown = useCallback(
-    (e: React.KeyboardEvent<HTMLInputElement>) => {
-      if (e.key === 'Enter' && filteredOptions.length > 0) {
-        handleOptionClick(filteredOptions[0])
-      } else if (e.key === 'Escape') {
-        setIsOpen(false)
-      }
-    },
-    [filteredOptions, handleOptionClick],
-  )
-
-  const handleFocus = useCallback(() => {
-    setIsOpen(true)
-    if (isFirstOpen && searchable && buildingId) {
-      loadAllObjects()
-      setIsFirstOpen(false)
-    }
-  }, [isFirstOpen, searchable, buildingId, loadAllObjects])
+  }
 
   return (
-    <motion.div {...containerAnimation} className={styles.container}>
-      <div className={classNames(styles.dropdownContainer, { [styles.small]: small })} ref={dropdownRef}>
-        <div className={styles.innerBox}>
-          <span className={styles.iconLeft}>
-            <img src={CabinetIcon} alt="" width={28} height={28} />
-          </span>
-          <input
-            type="text"
-            className={classNames(styles.input, { [styles.smallInput]: small })}
-            value={inputValue}
-            onChange={handleInputChange}
-            onKeyDown={handleKeyDown}
-            placeholder={placeholder}
-            onFocus={handleFocus}
-            autoComplete="off"
-          />
-          <span className={styles.iconRight} onClick={() => setIsOpen((prev) => !prev)}>
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#888" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-          </span>
-        </div>
-        {isOpen && (
-          <motion.div {...optionsListAnimation} className={styles.optionsList}>
-            {isSearching ? (
-              <div className={styles.loading}>Поиск...</div>
-            ) : filteredOptions.length > 0 ? (
-              filteredOptions.map((option) => (
-                <DropdownOption key={option.value} option={option} onSelect={handleOptionClick} />
-              ))
-            ) : (
-              <div className={styles.noResults}>Ничего не найдено</div>
-            )}
-          </motion.div>
+    <div
+      className={styles.dropdownContainer}
+      ref={rootRef}
+      onBlur={(e) => {
+        if (!rootRef.current?.contains(e.relatedTarget as Node | null)) close()
+      }}
+    >
+      <div className={styles.innerBox}>
+        <img className={styles.iconLeft} src={CabinetIcon} alt="" width={28} height={28} />
+        <input
+          ref={inputRef}
+          id={`${id}-input`}
+          type="text"
+          className={styles.input}
+          role="combobox"
+          aria-label={label}
+          aria-expanded={isOpen}
+          aria-controls={`${id}-list`}
+          aria-autocomplete="list"
+          aria-activedescendant={isOpen && filtered.length ? `${id}-${active}` : undefined}
+          placeholder={`${label}?`}
+          autoComplete="off"
+          value={text}
+          onChange={(e) => {
+            setQuery(e.target.value)
+            setIsOpen(true)
+            setActive(0)
+          }}
+          onFocus={(e) => {
+            e.target.select()
+            open()
+          }}
+          onClick={open}
+          onKeyDown={handleKeyDown}
+        />
+        {(text || value) && (
+          <button
+            type="button"
+            className={styles.clear}
+            aria-label={`Очистить поле «${label}»`}
+            onClick={() => {
+              onChange(null)
+              setQuery('')
+              inputRef.current?.focus()
+            }}
+          >
+            ×
+          </button>
         )}
       </div>
-    </motion.div>
+      {isOpen && filtered.length > 0 && (
+        <ul className={styles.optionsList} id={`${id}-list`} role="listbox" aria-label={label} ref={listRef}>
+          {filtered.map((option, i) => (
+            <li
+              key={option.value}
+              id={`${id}-${i}`}
+              role="option"
+              aria-selected={option.value === value}
+              className={`${styles.option} ${i === active ? styles.active : ''}`}
+              // Не даём полю потерять фокус раньше, чем сработает клик
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                select(option)
+                inputRef.current?.blur() // на телефоне убирает клавиатуру с карты
+              }}
+            >
+              {option.icon && <img src={option.icon} alt="" className={styles.optionIcon} />}
+              <span className={styles.optionLabel}>{option.label}</span>
+              {option.hint && <span className={styles.hint}>{option.hint}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {isOpen && filtered.length === 0 && (
+        <div className={`${styles.optionsList} ${styles.noResults}`} role="status">
+          Ничего не найдено. Проверьте номер аудитории.
+        </div>
+      )}
+    </div>
   )
 }
 
-export default memo(Dropdown)
+export default Dropdown

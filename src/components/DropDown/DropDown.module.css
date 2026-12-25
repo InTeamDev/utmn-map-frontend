@@ -1,139 +1,116 @@
+/* Оформление поля */
 .dropdownContainer {
-  width: 100%;
-  pointer-events: auto;
   position: relative;
+  width: 100%;
 }
 
 .innerBox {
   display: flex;
   align-items: center;
-  background: #e3e3e3;
-  border-radius: 12px;
-  height: 45px;
-  padding: 0 20px;
-  position: relative;
-  width: 100%;
   box-sizing: border-box;
+  height: 45px;
+  padding-left: 14px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: #e3e3e3;
+}
+
+.innerBox:focus-within {
+  border-color: #4b4b4b;
+  background: #fff;
 }
 
 .iconLeft {
-  display: flex;
-  align-items: center;
-  margin-right: 16px;
-}
-
-.iconRight {
-  display: flex;
-  align-items: center;
-  margin-left: auto;
-  margin-right: 0;
-  cursor: pointer;
+  flex: none;
+  margin-right: 10px;
 }
 
 .input {
   flex: 1;
-  background: transparent;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
   border: none;
   outline: none;
-  font-size: 18px;
-  color: #656565;
-  font-family: inherit;
-  padding: 0;
-  height: 100%;
-  min-width: 0;
+  background: transparent;
+  color: var(--text-color);
+  font-size: 17px;
+  text-overflow: ellipsis;
 }
 
 .input::placeholder {
-  color: #656565;
+  color: #595959;
   opacity: 1;
-  font-size: 18px;
+}
+
+.clear {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: none;
+  color: #595959;
+  font-size: 22px;
+  cursor: pointer;
 }
 
 .optionsList {
   position: absolute;
-  top: 110%;
-  left: 0;
-  right: 0;
-  margin-top: 4px;
-  background-color: #e3e3e3;
-  border-radius: 16px;
-  max-height: 200px;
-  overflow-y: auto;
   z-index: 1000;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+  top: calc(100% + 4px);
+  right: 0;
+  left: 0;
+  max-height: 264px;
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  border-radius: 12px;
+  background-color: #e3e3e3;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+  list-style: none;
 }
 
 .option {
   display: flex;
   align-items: center;
-  padding: 8px 12px;
-  cursor: pointer;
   gap: 8px;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.option:hover,
+.active {
+  background: #cfcfcf;
+}
+
+.option[aria-selected='true'] {
+  font-weight: 600;
 }
 
 .optionIcon {
+  flex: none;
   width: 20px;
   height: 20px;
   object-fit: contain;
 }
 
-.option:hover {
-  background: #dadada;
+.optionLabel {
+  flex: 1;
 }
 
-.dropdown {
-  padding: 12px;
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
-  font-size: 16px;
-  width: 100%;
-  background-color: white;
-  cursor: pointer;
-  outline: none;
-  transition: all 0.2s ease;
-}
-
-.dropdown:hover {
-  border-color: var(--primary-color);
-}
-
-.dropdown:focus {
-  border-color: var(--primary-color);
-  box-shadow: 0 0 0 2px rgba(0, 123, 255, 0.25);
-}
-
-.dropdown option {
-  padding: 8px;
-}
-
-.small {
-  width: 120px;
-}
-
-.smallInput {
-  padding: 8px;
-  font-size: 12px;
-}
-
-@media (max-width: 668px) {
-  .optionsList {
-    z-index: 9999 !important;
-  }
-}
-
-.loading,
-.noResults {
-  padding: 10px;
-  text-align: center;
-  color: #666;
+.hint {
+  flex: none;
+  color: #4b4b4b;
   font-size: 14px;
-}
-
-.loading {
-  color: #2196f3;
+  font-weight: 400;
 }
 
 .noResults {
-  color: #666;
-  font-style: italic;
+  padding: 12px;
+  color: var(--text-color);
+  font-size: 14px;
+  text-align: center;
 }

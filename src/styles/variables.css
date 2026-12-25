@@ -9,10 +9,10 @@
   --button-bg-hover: #d0d0d0;
   --button-text: #4b4b4b;
   --button-text-active: #e0e0e0;
-  --error-color: #dc323f;
+  --error-color: #b3202c;
   --dropdown-bg: #e0e0e0;
   --border-color: #c0c0c0;
   --tooltip-bg: #ffffff;
   --tooltip-text: #4b4b4b;
-  --header-height: 60px;
+  --header-height: 48px;
 }
